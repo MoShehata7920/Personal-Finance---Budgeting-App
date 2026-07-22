@@ -1,20 +1,22 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_iconly/flutter_iconly.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 class AppIcons {
-  static const home = IconlyBroken.home;
+  static const _iconlyPkg = 'flutter_iconly';
+  static const _iconlyBroken = 'IconlyBroken';
+
+  static const home = IconData(0xe035, fontFamily: _iconlyBroken, fontPackage: _iconlyPkg);
   static const transactions = Icons.list_alt;
-  static const budget = IconlyBroken.wallet;
-  static const settings = IconlyBroken.setting;
+  static const budget = IconData(0xe062, fontFamily: _iconlyBroken, fontPackage: _iconlyPkg);
+  static const settings = IconData(0xe04f, fontFamily: _iconlyBroken, fontPackage: _iconlyPkg);
   static const person = Icons.person;
   static const shoppingCart = Icons.shopping_cart;
-  static const filter = IconlyBroken.filter;
+  static const filter = IconData(0xe02f, fontFamily: _iconlyBroken, fontPackage: _iconlyPkg);
   static const add = Icons.add;
   static const mode = Icons.dark_mode;
   static const info = Icons.info_outline;
-  static const camera = IconlyBroken.camera;
-  static const category = IconlyBroken.category;
+  static const camera = IconData(0xe021, fontFamily: _iconlyBroken, fontPackage: _iconlyPkg);
+  static const category = IconData(0xe022, fontFamily: _iconlyBroken, fontPackage: _iconlyPkg);
 
   static const List<IconData> categoriesIcons = [
     Icons.shopping_cart,
@@ -46,9 +48,9 @@ class AppIcons {
     Icons.account_balance,
   ];
 
-  static const delete = IconlyBroken.delete;
-  static const edit = IconlyBroken.edit;
-  static const logout = IconlyBroken.logout;
+  static const delete = IconData(0xe027, fontFamily: _iconlyBroken, fontPackage: _iconlyPkg);
+  static const edit = IconData(0xe02d, fontFamily: _iconlyBroken, fontPackage: _iconlyPkg);
+  static const logout = IconData(0xe03d, fontFamily: _iconlyBroken, fontPackage: _iconlyPkg);
   static const email = Icons.email_outlined;
   static const github = FontAwesomeIcons.github;
   static const instagram = FontAwesomeIcons.instagram;

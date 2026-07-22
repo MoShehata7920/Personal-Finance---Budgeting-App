@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:budget_master/core/resources/assets_manager.dart';
 import 'package:budget_master/core/resources/icons_manager.dart';
 import 'package:budget_master/core/resources/strings_manager.dart';
@@ -49,7 +50,7 @@ class AboutScreenBody extends StatelessWidget {
             },
           ),
           ListTile(
-            leading: const Icon(AppIcons.github),
+            leading: const FaIcon(AppIcons.github),
             title: const Text(AppStrings.gitHub),
             subtitle: const Text(AppStrings.myGitHub),
             onTap: () {
@@ -57,7 +58,7 @@ class AboutScreenBody extends StatelessWidget {
             },
           ),
           ListTile(
-            leading: const Icon(AppIcons.instagram),
+            leading: const FaIcon(AppIcons.instagram),
             title: const Text(AppStrings.instagram),
             subtitle: const Text(AppStrings.myInstagram),
             onTap: () {
@@ -65,7 +66,7 @@ class AboutScreenBody extends StatelessWidget {
             },
           ),
           ListTile(
-            leading: const Icon(AppIcons.facebook),
+            leading: const FaIcon(AppIcons.facebook),
             title: const Text(AppStrings.facebook),
             subtitle: const Text(AppStrings.myFacebook),
             onTap: () {
