@@ -34,13 +34,7 @@ class SharedPreferencesHelper {
 
     if (userJson != null) {
       UserModel user = UserModel.fromJson(jsonDecode(userJson));
-
-      if (user.name == AppStrings.guest ||
-          user.imagePath == AppImages.appLogo) {
-        return false;
-      }
-
-      return true;
+      return user.name.trim().isNotEmpty && user.name != AppStrings.guest;
     }
 
     return false;

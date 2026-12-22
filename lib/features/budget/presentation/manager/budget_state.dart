@@ -10,11 +10,15 @@ class BudgetInitial extends BudgetState {}
 
 class BudgetLoaded extends BudgetState {
   final BudgetModel budget;
+  final DateTime selectedMonth;
 
-  BudgetLoaded(this.budget);
+  BudgetLoaded(this.budget, {DateTime? selectedMonth})
+      : selectedMonth = selectedMonth != null
+            ? DateTime(selectedMonth.year, selectedMonth.month)
+            : DateTime(DateTime.now().year, DateTime.now().month);
 
   @override
-  List<Object?> get props => [budget];
+  List<Object?> get props => [budget, selectedMonth];
 }
 
 class BudgetError extends BudgetState {

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-
-import 'package:budget_master/core/resources/strings_manager.dart';
+import 'package:budget_master/core/localization/app_localizations.dart';
 import 'package:budget_master/features/settings/presentation/view/widgets/settings_screen_body.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -10,8 +9,7 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text(AppStrings.settings),
-        centerTitle: true,
+        title: Text(context.tr('settings')),
       ),
       body: const SettingsScreenBody(),
     );

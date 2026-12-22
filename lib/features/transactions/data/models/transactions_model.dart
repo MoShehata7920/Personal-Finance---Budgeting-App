@@ -10,6 +10,14 @@ class TransactionModel {
   final DateTime date;
   final String? note;
   final TransactionType type;
+  final String paymentMethod;
+
+  static const List<String> paymentMethods = [
+    'Card',
+    'Cash',
+    'Bank',
+    'Wallet',
+  ];
 
   TransactionModel({
     required this.id,
@@ -18,6 +26,7 @@ class TransactionModel {
     required this.date,
     this.note,
     this.type = TransactionType.expense,
+    this.paymentMethod = 'Card',
   });
 
   bool get isIncome => type == TransactionType.income;
@@ -30,6 +39,7 @@ class TransactionModel {
     DateTime? date,
     String? note,
     TransactionType? type,
+    String? paymentMethod,
   }) {
     return TransactionModel(
       id: id ?? this.id,
@@ -38,6 +48,7 @@ class TransactionModel {
       date: date ?? this.date,
       note: note ?? this.note,
       type: type ?? this.type,
+      paymentMethod: paymentMethod ?? this.paymentMethod,
     );
   }
 
@@ -48,6 +59,7 @@ class TransactionModel {
         'date': date.toIso8601String(),
         'note': note,
         'type': type.name,
+        'paymentMethod': paymentMethod,
       };
 
   factory TransactionModel.fromJson(Map<String, dynamic> json) {
@@ -63,11 +75,11 @@ class TransactionModel {
       id: json['id'] ?? '',
       categoryName: json['categoryName'] ?? '',
       amount: (json['amount'] as num?)?.toDouble() ?? 0.0,
-      date: json['date'] != null
-          ? DateTime.parse(json['date'])
-          : DateTime.now(),
+      date:
+          json['date'] != null ? DateTime.parse(json['date']) : DateTime.now(),
       note: json['note'],
       type: parsedType,
+      paymentMethod: json['paymentMethod'] ?? 'Card',
     );
   }
 }

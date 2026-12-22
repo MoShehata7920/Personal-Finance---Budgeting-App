@@ -1,14 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
-import 'package:uuid/uuid.dart';
+import 'package:budget_master/core/localization/app_localizations.dart';
 import 'package:budget_master/core/resources/color_manager.dart';
-import 'package:budget_master/core/resources/routes_manager.dart';
-import 'package:budget_master/core/resources/strings_manager.dart';
+import 'package:budget_master/core/services/currency_helper.dart';
 import 'package:budget_master/core/widgets/budget_shimmer.dart';
+import 'package:budget_master/core/widgets/month_selector.dart';
+import 'package:budget_master/features/budget/data/models/budget_model.dart';
 import 'package:budget_master/features/budget/presentation/manager/budget_cubit.dart';
 import 'package:budget_master/features/budget/presentation/manager/budget_state.dart';
 import 'package:budget_master/features/transactions/data/models/transactions_model.dart';
+import 'package:budget_master/features/transactions/presentation/view/widgets/add_transaction_sheet.dart';
+
+enum _TypeFilter { all, expense, income }
 
 class TransactionsScreenBody extends StatefulWidget {
   const TransactionsScreenBody({super.key});
@@ -18,355 +22,493 @@ class TransactionsScreenBody extends StatefulWidget {
 }
 
 class _TransactionsScreenBodyState extends State<TransactionsScreenBody> {
-  final TextEditingController _amountController = TextEditingController();
-  final TextEditingController _noteController = TextEditingController();
   final TextEditingController _searchController = TextEditingController();
-
-  String? _selectedCategory;
-  TransactionType _selectedType = TransactionType.expense;
-  String _filterCategory = 'All';
   String _searchQuery = '';
+  String _filterCategory = 'All';
+  _TypeFilter _typeFilter = _TypeFilter.all;
+  bool _showAllTime = false;
 
   @override
   void dispose() {
-    _amountController.dispose();
-    _noteController.dispose();
     _searchController.dispose();
     super.dispose();
   }
 
+  String _dayHeaderLabel(BuildContext context, DateTime date) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final yesterday = today.subtract(const Duration(days: 1));
+    final d = DateTime(date.year, date.month, date.day);
+
+    if (d == today) return context.tr('today');
+    if (d == yesterday) return context.tr('yesterday');
+    return DateFormat('EEE, MMM d, yyyy').format(date);
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(16.0),
-      child: BlocBuilder<BudgetCubit, BudgetState>(
-        builder: (context, state) {
-          if (state is BudgetLoaded) {
-            if (state.budget.categories.isEmpty) {
-              return Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(Icons.category_outlined, size: 64, color: Colors.grey),
-                    const SizedBox(height: 16),
-                    const Text(
-                      "No categories found. Add one to start tracking!",
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 16),
-                    ),
-                    const SizedBox(height: 16),
-                    ElevatedButton(
-                      onPressed: () =>
-                          Navigator.pushNamed(context, Routes.addCategoryRoute),
-                      child: const Text("Create First Category"),
-                    ),
-                  ],
-                ),
-              );
-            }
-            return _buildTransactionsUI(state);
-          } else if (state is BudgetError) {
-            return Center(child: Text(state.message));
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return BlocBuilder<BudgetCubit, BudgetState>(
+      builder: (context, state) {
+        if (state is BudgetError) {
+          return Center(child: Text(state.message));
+        }
+        if (state is! BudgetLoaded) {
+          return const Padding(
+            padding: EdgeInsets.all(16),
+            child: BudgetShimmerLoader(),
+          );
+        }
+
+        final budget = state.budget;
+        final month = state.selectedMonth;
+        final cubit = context.read<BudgetCubit>();
+
+        final baseList = _showAllTime
+            ? List<TransactionModel>.from(budget.transactions)
+            : budget.transactionsForMonth(month);
+
+        final filtered = baseList.where((t) {
+          if (_typeFilter == _TypeFilter.expense && !t.isExpense) return false;
+          if (_typeFilter == _TypeFilter.income && !t.isIncome) return false;
+          if (_filterCategory != 'All' && t.categoryName != _filterCategory) {
+            return false;
           }
-          return const BudgetShimmerLoader();
-        },
-      ),
-    );
-  }
+          if (_searchQuery.isNotEmpty) {
+            final q = _searchQuery.toLowerCase();
+            final inCat = t.categoryName.toLowerCase().contains(q);
+            final inNote = (t.note ?? '').toLowerCase().contains(q);
+            final inMethod = t.paymentMethod.toLowerCase().contains(q);
+            if (!inCat && !inNote && !inMethod) return false;
+          }
+          return true;
+        }).toList()
+          ..sort((a, b) => b.date.compareTo(a.date));
 
-  Widget _buildTransactionsUI(BudgetLoaded state) {
-    final budget = state.budget;
+        final totalIn = filtered
+            .where((t) => t.isIncome)
+            .fold<double>(0.0, (s, t) => s + t.amount);
+        final totalOut = filtered
+            .where((t) => t.isExpense)
+            .fold<double>(0.0, (s, t) => s + t.amount);
 
-    // Filter transactions cleanly without mutating state list
-    List<TransactionModel> filteredTransactions = budget.transactions.where((t) {
-      final matchesCategory =
-          _filterCategory == 'All' || t.categoryName == _filterCategory;
-      final matchesSearch = _searchQuery.isEmpty ||
-          t.categoryName.toLowerCase().contains(_searchQuery.toLowerCase()) ||
-          (t.note != null &&
-              t.note!.toLowerCase().contains(_searchQuery.toLowerCase()));
-      return matchesCategory && matchesSearch;
-    }).toList();
+        // Group filtered transactions by calendar day
+        final Map<DateTime, List<TransactionModel>> grouped = {};
+        for (final tx in filtered) {
+          final key = DateTime(tx.date.year, tx.date.month, tx.date.day);
+          grouped.putIfAbsent(key, () => []).add(tx);
+        }
+        final sortedDays = grouped.keys.toList()..sort((a, b) => b.compareTo(a));
 
-    // Sort newest first on a new copy of the list
-    filteredTransactions.sort((a, b) => b.date.compareTo(a.date));
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // Transaction Type Selector (Income vs Expense)
-        Row(
+        return Column(
           children: [
-            Expanded(
-              child: ChoiceChip(
-                label: const Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.arrow_downward, color: ColorManager.expense, size: 18),
-                    SizedBox(width: 6),
-                    Text("Expense"),
-                  ],
-                ),
-                selected: _selectedType == TransactionType.expense,
-                selectedColor: ColorManager.expenseLight,
-                onSelected: (selected) {
-                  if (selected) {
-                    setState(() => _selectedType = TransactionType.expense);
-                  }
-                },
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: ChoiceChip(
-                label: const Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.arrow_upward, color: ColorManager.income, size: 18),
-                    SizedBox(width: 6),
-                    Text("Income"),
-                  ],
-                ),
-                selected: _selectedType == TransactionType.income,
-                selectedColor: ColorManager.incomeLight,
-                onSelected: (selected) {
-                  if (selected) {
-                    setState(() => _selectedType = TransactionType.income);
-                  }
-                },
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-
-        // Category dropdown & Amount Input
-        Row(
-          children: [
-            Expanded(
-              flex: 2,
-              child: DropdownButtonFormField<String>(
-                initialValue: _selectedCategory,
-                hint: const Text(AppStrings.selectCategory),
-                isExpanded: true,
-                items: budget.categories.map((category) {
-                  return DropdownMenuItem(
-                    value: category.name,
-                    child: Text(category.name),
-                  );
-                }).toList(),
-                onChanged: (value) {
-                  setState(() => _selectedCategory = value);
-                },
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              flex: 2,
-              child: TextField(
-                controller: _amountController,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(
-                  labelText: AppStrings.amount,
-                  prefixText: "\$ ",
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _noteController,
-          decoration: const InputDecoration(
-            labelText: AppStrings.note,
-            hintText: "Optional note (e.g. Coffee, Salary)",
-          ),
-        ),
-        const SizedBox(height: 16),
-        SizedBox(
-          width: double.infinity,
-          child: ElevatedButton.icon(
-            icon: Icon(_selectedType == TransactionType.expense
-                ? Icons.remove_circle_outline
-                : Icons.add_circle_outline),
-            label: Text(
-                _selectedType == TransactionType.expense ? "Add Expense" : "Add Income"),
-            onPressed: () => _submitTransaction(context, state),
-          ),
-        ),
-        const SizedBox(height: 20),
-        const Divider(),
-        const SizedBox(height: 8),
-
-        // Search & Category Filter Header
-        Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _searchController,
-                decoration: InputDecoration(
-                  hintText: "Search transactions...",
-                  prefixIcon: const Icon(Icons.search),
-                  isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  suffixIcon: _searchQuery.isNotEmpty
-                      ? IconButton(
-                          icon: const Icon(Icons.clear, size: 18),
-                          onPressed: () {
-                            _searchController.clear();
-                            setState(() => _searchQuery = '');
-                          },
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+              child: Column(
+                children: [
+                  // Month selector + All Time toggle
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      if (!_showAllTime)
+                        MonthSelector(
+                          selectedMonth: month,
+                          onPrevious: () => cubit.shiftMonth(-1),
+                          onNext: () => cubit.shiftMonth(1),
+                          onResetToCurrent: () =>
+                              cubit.selectMonth(DateTime.now()),
                         )
-                      : null,
-                ),
-                onChanged: (val) => setState(() => _searchQuery = val),
-              ),
-            ),
-            const SizedBox(width: 8),
-            DropdownButton<String>(
-              value: _filterCategory,
-              underline: const SizedBox(),
-              items: ['All', ...budget.categories.map((c) => c.name)].map((cat) {
-                return DropdownMenuItem(
-                  value: cat,
-                  child: Text(cat, style: const TextStyle(fontSize: 13)),
-                );
-              }).toList(),
-              onChanged: (val) {
-                if (val != null) setState(() => _filterCategory = val);
-              },
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-
-        // Transactions List View
-        Expanded(
-          child: filteredTransactions.isEmpty
-              ? Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: const [
-                      Icon(Icons.receipt_long, size: 48, color: Colors.grey),
-                      SizedBox(height: 8),
-                      Text("No transactions found",
-                          style: TextStyle(color: Colors.grey)),
-                    ],
-                  ),
-                )
-              : ListView.builder(
-                  itemCount: filteredTransactions.length,
-                  itemBuilder: (context, index) {
-                    final transaction = filteredTransactions[index];
-                    final formattedDate =
-                        DateFormat('MMM dd, yyyy · hh:mm a').format(transaction.date);
-
-                    return Card(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      child: ListTile(
-                        leading: CircleAvatar(
-                          backgroundColor: transaction.isIncome
-                              ? ColorManager.incomeLight
-                              : ColorManager.expenseLight,
-                          child: Icon(
-                            transaction.isIncome
-                                ? Icons.arrow_upward
-                                : Icons.arrow_downward,
-                            color: transaction.isIncome
-                                ? ColorManager.income
-                                : ColorManager.expense,
-                            size: 20,
+                      else
+                        Text(
+                          context.tr('all_time_history'),
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
-                        title: Text(
-                          transaction.categoryName,
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        subtitle: Text(
-                          "${transaction.note != null && transaction.note!.isNotEmpty ? '${transaction.note!} • ' : ''}$formattedDate",
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              "${transaction.isIncome ? '+' : '-'}\$${transaction.amount.toStringAsFixed(2)}",
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 15,
-                                color: transaction.isIncome
-                                    ? ColorManager.income
-                                    : ColorManager.expense,
+                      FilterChip(
+                        label: Text(context.tr('all_time')),
+                        selected: _showAllTime,
+                        visualDensity: VisualDensity.compact,
+                        onSelected: (v) => setState(() => _showAllTime = v),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Summary Bar
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 12),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: _SummaryMini(
+                              label: context.tr('income'),
+                              value: CurrencyHelper.format(
+                                totalIn,
+                                currencyCode: budget.currencyCode,
                               ),
+                              color: ColorManager.income,
                             ),
-                            IconButton(
-                              icon: const Icon(Icons.delete_outline,
-                                  size: 20, color: Colors.grey),
+                          ),
+                          Container(
+                            width: 1,
+                            height: 28,
+                            color: isDark
+                                ? ColorManager.darkDivider
+                                : ColorManager.lightDivider,
+                          ),
+                          Expanded(
+                            child: _SummaryMini(
+                              label: context.tr('expenses'),
+                              value: CurrencyHelper.format(
+                                totalOut,
+                                currencyCode: budget.currencyCode,
+                              ),
+                              color: ColorManager.expense,
+                            ),
+                          ),
+                          Container(
+                            width: 1,
+                            height: 28,
+                            color: isDark
+                                ? ColorManager.darkDivider
+                                : ColorManager.lightDivider,
+                          ),
+                          Expanded(
+                            child: _SummaryMini(
+                              label: context.tr('net'),
+                              value: CurrencyHelper.format(
+                                totalIn - totalOut,
+                                currencyCode: budget.currencyCode,
+                              ),
+                              color: (totalIn - totalOut) >= 0
+                                  ? ColorManager.primary
+                                  : ColorManager.expense,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Search Field
+                  TextField(
+                    controller: _searchController,
+                    onChanged: (v) => setState(() => _searchQuery = v),
+                    decoration: InputDecoration(
+                      hintText: context.tr('search_hint'),
+                      prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                      isDense: true,
+                      suffixIcon: _searchQuery.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(Icons.close_rounded, size: 18),
                               onPressed: () {
-                                context
-                                    .read<BudgetCubit>()
-                                    .deleteTransaction(transaction.id);
+                                _searchController.clear();
+                                setState(() => _searchQuery = '');
+                              },
+                            )
+                          : null,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+
+                  // Type + Category Filter Strip
+                  SizedBox(
+                    height: 36,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      children: [
+                        _buildTypeChip(context.tr('all'), _TypeFilter.all),
+                        const SizedBox(width: 6),
+                        _buildTypeChip(
+                            context.tr('expenses'), _TypeFilter.expense),
+                        const SizedBox(width: 6),
+                        _buildTypeChip(
+                            context.tr('income'), _TypeFilter.income),
+                        const SizedBox(width: 10),
+                        ...budget.categories.map((cat) {
+                          final selected = _filterCategory == cat.name;
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: ChoiceChip(
+                              label: Text(cat.name),
+                              selected: selected,
+                              visualDensity: VisualDensity.compact,
+                              onSelected: (v) {
+                                setState(() {
+                                  _filterCategory = v ? cat.name : 'All';
+                                });
                               },
                             ),
+                          );
+                        }),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+              ),
+            ),
+
+            // Grouped Transactions List
+            Expanded(
+              child: filtered.isEmpty
+                  ? _buildEmptyState(context, isDark)
+                  : ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
+                      itemCount: sortedDays.length,
+                      itemBuilder: (context, dayIndex) {
+                        final day = sortedDays[dayIndex];
+                        final dayTxs = grouped[day]!;
+                        final dayNet = dayTxs.fold<double>(
+                          0.0,
+                          (sum, t) => sum + (t.isIncome ? t.amount : -t.amount),
+                        );
+
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(4, 14, 4, 8),
+                              child: Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    _dayHeaderLabel(context, day),
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: isDark
+                                          ? ColorManager.darkTextSecondary
+                                          : ColorManager.lightTextSecondary,
+                                    ),
+                                  ),
+                                  Text(
+                                    CurrencyHelper.format(
+                                      dayNet,
+                                      currencyCode: budget.currencyCode,
+                                      showSign: true,
+                                    ),
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: dayNet >= 0
+                                          ? ColorManager.income
+                                          : ColorManager.expense,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures()
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Card(
+                              child: Column(
+                                children: List.generate(dayTxs.length, (i) {
+                                  final tx = dayTxs[i];
+                                  return Column(
+                                    children: [
+                                      _buildDismissibleTile(
+                                          context, budget, tx, isDark),
+                                      if (i != dayTxs.length - 1)
+                                        const Divider(indent: 68),
+                                    ],
+                                  );
+                                }),
+                              ),
+                            ),
                           ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
-        ),
-      ],
+                        );
+                      },
+                    ),
+            ),
+          ],
+        );
+      },
     );
   }
 
-  void _submitTransaction(BuildContext context, BudgetLoaded state) {
-    final double? amount = double.tryParse(_amountController.text);
-    if (_selectedCategory == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Please select a category")),
-      );
-      return;
-    }
-    if (amount == null || amount <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Please enter a valid amount")),
-      );
-      return;
-    }
-
-    final currentBudget = state.budget;
-    if (_selectedType == TransactionType.expense &&
-        currentBudget.totalSpent + amount > currentBudget.totalBudget &&
-        currentBudget.totalBudget > 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text(AppStrings.transactionExceedTotalBudget)),
-      );
-    }
-
-    final transaction = TransactionModel(
-      id: const Uuid().v4(),
-      categoryName: _selectedCategory!,
-      amount: amount,
-      date: DateTime.now(),
-      note: _noteController.text.trim().isEmpty ? null : _noteController.text.trim(),
-      type: _selectedType,
+  Widget _buildTypeChip(String label, _TypeFilter value) {
+    return ChoiceChip(
+      label: Text(label),
+      selected: _typeFilter == value,
+      visualDensity: VisualDensity.compact,
+      onSelected: (_) => setState(() => _typeFilter = value),
     );
+  }
 
-    context.read<BudgetCubit>().addTransaction(transaction);
+  Widget _buildDismissibleTile(
+    BuildContext context,
+    BudgetModel budget,
+    TransactionModel tx,
+    bool isDark,
+  ) {
+    final cat = budget.findCategory(tx.categoryName);
+    final color = cat?.color ??
+        (tx.isIncome ? ColorManager.income : ColorManager.expense);
+    final icon = cat?.icon ??
+        (tx.isIncome ? Icons.north_east_rounded : Icons.south_west_rounded);
 
-    _amountController.clear();
-    _noteController.clear();
-    FocusScope.of(context).unfocus();
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-            "${_selectedType == TransactionType.income ? 'Income' : 'Expense'} added successfully!"),
-        backgroundColor: _selectedType == TransactionType.income
-            ? ColorManager.income
-            : ColorManager.expense,
-        duration: const Duration(seconds: 2),
+    return Dismissible(
+      key: ValueKey(tx.id),
+      direction: DismissDirection.endToStart,
+      background: Container(
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.only(right: 20),
+        decoration: BoxDecoration(
+          color: ColorManager.expense,
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: const Icon(Icons.delete_outline_rounded, color: Colors.white),
       ),
+      onDismissed: (_) {
+        final cubit = context.read<BudgetCubit>();
+        cubit.deleteTransaction(tx.id);
+        ScaffoldMessenger.of(context).clearSnackBars();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Deleted "${tx.categoryName}"'),
+            action: SnackBarAction(
+              label: 'Undo',
+              onPressed: () => cubit.addTransaction(tx),
+            ),
+          ),
+        );
+      },
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+        onTap: () => AddTransactionSheet.show(
+          context,
+          existingTransaction: tx,
+        ),
+        leading: Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Icon(icon, color: color, size: 22),
+        ),
+        title: Text(
+          tx.categoryName,
+          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+        ),
+        subtitle: Text(
+          '${tx.note != null && tx.note!.isNotEmpty ? '${tx.note} · ' : ''}${DateFormat('h:mm a').format(tx.date)} · ${tx.paymentMethod}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 12,
+            color: isDark
+                ? ColorManager.darkTextSecondary
+                : ColorManager.lightTextSecondary,
+          ),
+        ),
+        trailing: Text(
+          CurrencyHelper.format(
+            tx.isIncome ? tx.amount : -tx.amount,
+            currencyCode: budget.currencyCode,
+            showSign: true,
+          ),
+          style: TextStyle(
+            fontWeight: FontWeight.w800,
+            fontSize: 14,
+            color: tx.isIncome ? ColorManager.income : ColorManager.expense,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmptyState(BuildContext context, bool isDark) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: ColorManager.primary.withValues(alpha: 0.1),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.receipt_long_rounded,
+                size: 40,
+                color: ColorManager.primary,
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'No matching transactions',
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Try adjusting your filters or tap + to add a transaction.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 13,
+                color: isDark
+                    ? ColorManager.darkTextSecondary
+                    : ColorManager.lightTextSecondary,
+              ),
+            ),
+            const SizedBox(height: 18),
+            ElevatedButton.icon(
+              onPressed: () => AddTransactionSheet.show(context),
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: const Text('Add Transaction'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SummaryMini extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color color;
+
+  const _SummaryMini({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Text(
+          label,
+          style: const TextStyle(fontSize: 11, color: Colors.grey),
+        ),
+        const SizedBox(height: 3),
+        Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w800,
+            color: color,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ],
     );
   }
 }

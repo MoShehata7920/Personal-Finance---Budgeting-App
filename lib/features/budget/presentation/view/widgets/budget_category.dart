@@ -1,92 +1,179 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:budget_master/core/resources/icons_manager.dart';
-import 'package:budget_master/core/resources/strings_manager.dart';
-import 'package:budget_master/core/services/functions.dart';
+import 'package:budget_master/core/resources/color_manager.dart';
+import 'package:budget_master/core/services/currency_helper.dart';
 import 'package:budget_master/features/budget/presentation/manager/budget_cubit.dart';
 import 'package:budget_master/features/category/data/models/category_model.dart';
-import 'package:budget_master/features/transactions/data/models/transactions_model.dart';
 
 class BudgetCategory extends StatelessWidget {
   final CategoryBudget category;
-  final double overallBudget;
-  final List<TransactionModel> transactions;
+  final double spentThisMonth;
+  final String currencyCode;
 
-  const BudgetCategory(
-      {super.key,
-      required this.category,
-      required this.overallBudget,
-      required this.transactions});
+  const BudgetCategory({
+    super.key,
+    required this.category,
+    required this.spentThisMonth,
+    required this.currencyCode,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final double progress =
-        overallBudget > 0 ? (category.spentAmount / overallBudget) : 0;
-    final int progressPercentage = (progress * 100).toInt();
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final limit = category.totalAmount;
+    final ratio = limit > 0 ? (spentThisMonth / limit) : 0.0;
+    final clamped = ratio.clamp(0.0, 1.0);
+    final isOver = limit > 0 && spentThisMonth > limit;
+    final remaining = limit - spentThisMonth;
 
-    final List<TransactionModel> categoryTransactions =
-        transactions.where((t) => t.categoryName == category.name).toList();
+    final statusColor = isOver
+        ? ColorManager.expense
+        : ratio >= 0.8
+            ? ColorManager.warning
+            : category.color;
 
     return Card(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      elevation: 3,
-      child: ExpansionTile(
-        leading: SizedBox(
-          width: 50,
-          height: 50,
-          child: Stack(
-            fit: StackFit.expand,
+      margin: const EdgeInsets.only(bottom: 10),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: () => _showEditLimitDialog(context),
+        child: Padding(
+          padding: const EdgeInsets.all(15),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              CircularProgressIndicator(
-                value: progress.clamp(0.0, 1.0),
-                backgroundColor: Colors.grey[300],
-                color: progress >= 1.0 ? Colors.red : Colors.green,
-                strokeWidth: 5,
+              Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: category.color.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                    child: Icon(category.icon, color: category.color, size: 21),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          category.name,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          limit > 0
+                              ? (isOver
+                                  ? 'Over by ${CurrencyHelper.format(remaining.abs(), currencyCode: currencyCode)}'
+                                  : '${CurrencyHelper.format(remaining, currencyCode: currencyCode)} left')
+                              : 'Tap to set a monthly limit',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight:
+                                isOver ? FontWeight.w700 : FontWeight.w500,
+                            color: isOver
+                                ? ColorManager.expense
+                                : (isDark
+                                    ? ColorManager.darkTextSecondary
+                                    : ColorManager.lightTextSecondary),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        CurrencyHelper.format(
+                          spentThisMonth,
+                          currencyCode: currencyCode,
+                        ),
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                      if (limit > 0)
+                        Text(
+                          'of ${CurrencyHelper.format(limit, currencyCode: currencyCode, decimals: 0)}',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: isDark
+                                ? ColorManager.darkTextSecondary
+                                : ColorManager.lightTextSecondary,
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
               ),
-              Center(
-                child: Text("$progressPercentage%",
-                    style: const TextStyle(
-                        fontSize: 14, fontWeight: FontWeight.bold)),
-              ),
+              if (limit > 0) ...[
+                const SizedBox(height: 12),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: LinearProgressIndicator(
+                    value: clamped,
+                    minHeight: 7,
+                    backgroundColor: isDark
+                        ? ColorManager.darkDivider
+                        : ColorManager.lightDivider,
+                    color: statusColor,
+                  ),
+                ),
+              ],
             ],
           ),
         ),
-        title: Text(category.name,
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-        subtitle: Text(
-            "${AppStrings.spent} \$${category.spentAmount.toStringAsFixed(2)} / \$${category.totalAmount.toStringAsFixed(2)}"),
-        children: categoryTransactions.isNotEmpty
-            ? categoryTransactions.map((transaction) {
-                return ListTile(
-                  title: Text("\$${transaction.amount.toStringAsFixed(2)}"),
-                  subtitle: Text(
-                      "${transaction.date.toLocal()}${transaction.note != null ? " - ${transaction.note}" : ""}"),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        icon: const Icon(AppIcons.edit, color: Colors.blue),
-                        onPressed: () => editTransaction(context, transaction),
-                      ),
-                      IconButton(
-                        icon: const Icon(AppIcons.delete, color: Colors.red),
-                        onPressed: () {
-                          context
-                              .read<BudgetCubit>()
-                              .deleteTransaction(transaction.id);
-                        },
-                      ),
-                    ],
-                  ),
-                );
-              }).toList()
-            : [
-                const Padding(
-                  padding: EdgeInsets.all(8.0),
-                  child: Text(AppStrings.noTransactionsAvailable,
-                      textAlign: TextAlign.center),
-                )
-              ],
+      ),
+    );
+  }
+
+  void _showEditLimitDialog(BuildContext context) {
+    final controller = TextEditingController(
+      text: category.totalAmount > 0
+          ? category.totalAmount.toStringAsFixed(0)
+          : '',
+    );
+    final symbol = CurrencyHelper.byCode(currencyCode).symbol.trim();
+
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('${category.name} Limit'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(
+            labelText: 'Monthly Limit',
+            prefixText: '$symbol ',
+            hintText: '0 for no limit',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final val = double.tryParse(controller.text.trim()) ?? 0.0;
+              context.read<BudgetCubit>().updateCategory(
+                    category.name,
+                    category.copyWith(totalAmount: val.clamp(0.0, double.infinity)),
+                  );
+              Navigator.pop(dialogContext);
+            },
+            child: const Text('Save'),
+          ),
+        ],
       ),
     );
   }

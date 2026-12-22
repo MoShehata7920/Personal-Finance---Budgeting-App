@@ -4,6 +4,7 @@ import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 import 'package:budget_master/features/budget/presentation/manager/budget_cubit.dart';
 import 'package:budget_master/features/category/presentation/manager/category_cubit.dart';
+import 'package:budget_master/features/settings/presentation/manager/locale_cubit.dart';
 import 'package:budget_master/features/settings/presentation/manager/theme_cubit.dart';
 import 'package:budget_master/features/set_up_user/presentation/manager/user_cubit.dart';
 import 'package:budget_master/my_app.dart';
@@ -20,6 +21,9 @@ void main() {
         ),
         BlocProvider(
           create: (context) => ThemeCubit(),
+        ),
+        BlocProvider(
+          create: (context) => LocaleCubit(),
         ),
         BlocProvider(
           create: (context) => BudgetCubit(),

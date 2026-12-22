@@ -3,14 +3,29 @@ import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
+import 'package:budget_master/core/services/currency_helper.dart';
 import 'package:budget_master/features/budget/data/models/budget_model.dart';
 
 class PdfExportService {
-  static Future<void> generateAndPrintReport(BudgetModel budget) async {
+  static Future<void> generateAndPrintReport(
+    BudgetModel budget, {
+    DateTime? selectedMonth,
+  }) async {
     final pdf = pw.Document();
+    final month = selectedMonth ?? DateTime.now();
+    final monthTransactions = budget.transactionsForMonth(month)
+      ..sort((a, b) => b.date.compareTo(a.date));
+    final monthSpent = budget.spentForMonth(month);
+    final monthIncome = budget.incomeForMonth(month);
+    final monthNet = monthIncome - monthSpent;
+    final checkIn = budget.checkInForMonth(month);
 
-    final currencyFormat = NumberFormat.currency(symbol: '\$');
+    final currencyCode = budget.currencyCode;
     final dateFormat = DateFormat('yyyy-MM-dd HH:mm');
+    final periodLabel = DateFormat('MMMM yyyy').format(month);
+
+    String fmt(double v) =>
+        CurrencyHelper.format(v, currencyCode: currencyCode);
 
     pdf.addPage(
       pw.MultiPage(
@@ -18,7 +33,6 @@ class PdfExportService {
         margin: const pw.EdgeInsets.all(32),
         build: (pw.Context context) {
           return [
-            // Header
             pw.Row(
               mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
               children: [
@@ -30,12 +44,12 @@ class PdfExportService {
                       style: pw.TextStyle(
                         fontSize: 22,
                         fontWeight: pw.FontWeight.bold,
-                        color: PdfColors.indigo900,
+                        color: PdfColors.teal900,
                       ),
                     ),
                     pw.SizedBox(height: 4),
                     pw.Text(
-                      'Generated on: ${dateFormat.format(DateTime.now())}',
+                      'Period: $periodLabel  |  Generated: ${dateFormat.format(DateTime.now())}',
                       style: const pw.TextStyle(
                         fontSize: 10,
                         color: PdfColors.grey700,
@@ -44,78 +58,166 @@ class PdfExportService {
                   ],
                 ),
                 pw.Text(
-                  'CONFIDENTIAL',
+                  currencyCode,
                   style: pw.TextStyle(
                     fontSize: 12,
                     fontWeight: pw.FontWeight.bold,
-                    color: PdfColors.grey500,
+                    color: PdfColors.teal700,
                   ),
                 ),
               ],
             ),
-            pw.Divider(height: 24, thickness: 1, color: PdfColors.indigo200),
+            pw.Divider(height: 24, thickness: 1, color: PdfColors.teal200),
             pw.SizedBox(height: 12),
 
-            // Financial Summary Cards
+            // Summary Row
             pw.Row(
               mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
               children: [
                 _buildSummaryBox(
-                  'Total Budget',
-                  currencyFormat.format(budget.totalBudget),
+                  'Monthly Budget',
+                  fmt(budget.totalBudget),
                   PdfColors.blue100,
                   PdfColors.blue900,
                 ),
                 _buildSummaryBox(
-                  'Total Income',
-                  currencyFormat.format(budget.totalIncome),
+                  'Income',
+                  fmt(monthIncome),
                   PdfColors.green100,
                   PdfColors.green900,
                 ),
                 _buildSummaryBox(
-                  'Total Spent',
-                  currencyFormat.format(budget.totalSpent),
+                  'Expenses',
+                  fmt(monthSpent),
                   PdfColors.red100,
                   PdfColors.red900,
                 ),
                 _buildSummaryBox(
                   'Net Balance',
-                  currencyFormat.format(budget.netBalance),
-                  budget.netBalance >= 0 ? PdfColors.teal100 : PdfColors.orange100,
-                  budget.netBalance >= 0 ? PdfColors.teal900 : PdfColors.orange900,
+                  fmt(monthNet),
+                  monthNet >= 0 ? PdfColors.teal100 : PdfColors.orange100,
+                  monthNet >= 0 ? PdfColors.teal900 : PdfColors.orange900,
                 ),
               ],
             ),
-            pw.SizedBox(height: 24),
+            pw.SizedBox(height: 20),
 
-            // Category Breakdown Table
-            if (budget.categories.isNotEmpty) ...[
+            // Monthly Check-In Summary (if set)
+            if (checkIn != null &&
+                (checkIn.hasStartingBalance ||
+                    checkIn.hasTargetGoal ||
+                    checkIn.hasEndingBalance)) ...[
               pw.Text(
-                'Category Breakdown',
+                'Monthly Wealth Check-In ($periodLabel)',
                 style: pw.TextStyle(
                   fontSize: 14,
                   fontWeight: pw.FontWeight.bold,
-                  color: PdfColors.indigo900,
+                  color: PdfColors.teal900,
                 ),
               ),
               pw.SizedBox(height: 8),
               pw.TableHelper.fromTextArray(
-                headers: ['Category Name', 'Allocated Budget', 'Spent Amount', 'Remaining'],
-                data: budget.categories.map((c) {
-                  final remaining = c.totalAmount - c.spentAmount;
+                headers: [
+                  'Start Balance',
+                  'Desired End Goal',
+                  'Actual / Est. Balance',
+                  'Combined Net Worth',
+                ],
+                data: [
+                  [
+                    checkIn.startingAmount != null
+                        ? '${fmt(checkIn.startingAmount!)}${checkIn.startDate != null ? ' (${DateFormat('MMM d').format(checkIn.startDate!)})' : ''}'
+                        : '-',
+                    checkIn.targetEndAmount != null
+                        ? fmt(checkIn.targetEndAmount!)
+                        : '-',
+                    '${fmt(budget.currentMonthBalance(month))}${checkIn.hasEndingBalance && checkIn.endDate != null ? ' (${DateFormat('MMM d').format(checkIn.endDate!)})' : ' (Est.)'}',
+                    fmt(budget.totalNetWorthForMonth(month)),
+                  ]
+                ],
+                headerStyle: pw.TextStyle(
+                  fontWeight: pw.FontWeight.bold,
+                  color: PdfColors.white,
+                ),
+                headerDecoration:
+                    const pw.BoxDecoration(color: PdfColors.teal800),
+                cellHeight: 24,
+              ),
+              pw.SizedBox(height: 20),
+            ],
+
+            // Valuable Assets Table
+            if (budget.assets.isNotEmpty) ...[
+              pw.Text(
+                'Valuable Assets Portfolio (${budget.assets.length}) — Total: ${fmt(budget.totalAssetsValue)}',
+                style: pw.TextStyle(
+                  fontSize: 14,
+                  fontWeight: pw.FontWeight.bold,
+                  color: PdfColors.amber900,
+                ),
+              ),
+              pw.SizedBox(height: 8),
+              pw.TableHelper.fromTextArray(
+                headers: ['Asset', 'Type', 'Qty', 'Unit Price', 'Total Value'],
+                data: budget.assets.map((a) {
                   return [
-                    c.name,
-                    currencyFormat.format(c.totalAmount),
-                    currencyFormat.format(c.spentAmount),
-                    currencyFormat.format(remaining),
+                    a.name,
+                    a.assetType,
+                    '${a.quantity} ${a.unit}',
+                    fmt(a.unitPrice),
+                    fmt(a.totalValue),
                   ];
                 }).toList(),
                 headerStyle: pw.TextStyle(
                   fontWeight: pw.FontWeight.bold,
                   color: PdfColors.white,
                 ),
-                headerDecoration: const pw.BoxDecoration(color: PdfColors.indigo700),
-                cellHeight: 25,
+                headerDecoration:
+                    const pw.BoxDecoration(color: PdfColors.amber800),
+                cellHeight: 24,
+                cellAlignments: {
+                  0: pw.Alignment.centerLeft,
+                  1: pw.Alignment.centerLeft,
+                  2: pw.Alignment.centerRight,
+                  3: pw.Alignment.centerRight,
+                  4: pw.Alignment.centerRight,
+                },
+              ),
+              pw.SizedBox(height: 20),
+            ],
+
+            // Category Breakdown
+            if (budget.categories.isNotEmpty) ...[
+              pw.Text(
+                'Category Breakdown ($periodLabel)',
+                style: pw.TextStyle(
+                  fontSize: 14,
+                  fontWeight: pw.FontWeight.bold,
+                  color: PdfColors.teal900,
+                ),
+              ),
+              pw.SizedBox(height: 8),
+              pw.TableHelper.fromTextArray(
+                headers: ['Category', 'Monthly Limit', 'Spent', 'Remaining'],
+                data: budget.categories
+                    .where((c) => !c.isIncomeCategory)
+                    .map((c) {
+                  final spent = budget.categorySpentForMonth(c.name, month);
+                  final remaining = c.totalAmount - spent;
+                  return [
+                    c.name,
+                    c.totalAmount > 0 ? fmt(c.totalAmount) : '-',
+                    fmt(spent),
+                    c.totalAmount > 0 ? fmt(remaining) : '-',
+                  ];
+                }).toList(),
+                headerStyle: pw.TextStyle(
+                  fontWeight: pw.FontWeight.bold,
+                  color: PdfColors.white,
+                ),
+                headerDecoration:
+                    const pw.BoxDecoration(color: PdfColors.teal700),
+                cellHeight: 24,
                 cellAlignments: {
                   0: pw.Alignment.centerLeft,
                   1: pw.Alignment.centerRight,
@@ -123,41 +225,124 @@ class PdfExportService {
                   3: pw.Alignment.centerRight,
                 },
               ),
-              pw.SizedBox(height: 24),
+              pw.SizedBox(height: 20),
             ],
 
-            // Transactions Table
-            pw.Text(
-              'Transactions Log (${budget.transactions.length})',
-              style: pw.TextStyle(
-                fontSize: 14,
-                fontWeight: pw.FontWeight.bold,
-                color: PdfColors.indigo900,
-              ),
-            ),
-            pw.SizedBox(height: 8),
-            if (budget.transactions.isEmpty)
+            // Savings Goals Table
+            if (budget.savingsGoals.isNotEmpty) ...[
               pw.Text(
-                'No transactions recorded.',
-                style: const pw.TextStyle(color: PdfColors.grey600),
-              )
-            else
+                'Savings Goals (${budget.savingsGoals.length})',
+                style: pw.TextStyle(
+                  fontSize: 14,
+                  fontWeight: pw.FontWeight.bold,
+                  color: PdfColors.teal900,
+                ),
+              ),
+              pw.SizedBox(height: 8),
               pw.TableHelper.fromTextArray(
-                headers: ['Date', 'Category', 'Type', 'Note', 'Amount'],
-                data: budget.transactions.map((t) {
+                headers: ['Goal', 'Saved', 'Target', 'Progress'],
+                data: budget.savingsGoals.map((g) {
                   return [
-                    DateFormat('yyyy-MM-dd').format(t.date),
-                    t.categoryName,
-                    t.isIncome ? 'Income' : 'Expense',
-                    t.note ?? '-',
-                    '${t.isIncome ? '+' : '-'}${currencyFormat.format(t.amount)}',
+                    g.name,
+                    fmt(g.savedAmount),
+                    fmt(g.targetAmount),
+                    '${(g.progress * 100).round()}%',
                   ];
                 }).toList(),
                 headerStyle: pw.TextStyle(
                   fontWeight: pw.FontWeight.bold,
                   color: PdfColors.white,
                 ),
-                headerDecoration: const pw.BoxDecoration(color: PdfColors.indigo700),
+                headerDecoration:
+                    const pw.BoxDecoration(color: PdfColors.indigo700),
+                cellHeight: 24,
+                cellAlignments: {
+                  0: pw.Alignment.centerLeft,
+                  1: pw.Alignment.centerRight,
+                  2: pw.Alignment.centerRight,
+                  3: pw.Alignment.centerRight,
+                },
+              ),
+              pw.SizedBox(height: 20),
+            ],
+
+            // Debts & IOUs Table
+            if (budget.debts.isNotEmpty) ...[
+              pw.Text(
+                'Debts & IOUs (${budget.debts.length}) — Owed to Me: ${fmt(budget.totalOwedToMe)} | I Owe: ${fmt(budget.totalIOwe)}',
+                style: pw.TextStyle(
+                  fontSize: 13,
+                  fontWeight: pw.FontWeight.bold,
+                  color: PdfColors.teal900,
+                ),
+              ),
+              pw.SizedBox(height: 8),
+              pw.TableHelper.fromTextArray(
+                headers: ['Person', 'Type', 'Total', 'Paid', 'Remaining'],
+                data: budget.debts.map((d) {
+                  return [
+                    d.personName,
+                    d.isOwedToMe ? 'Owed to Me' : 'I Owe',
+                    fmt(d.amount),
+                    fmt(d.paidAmount),
+                    d.isSettled ? 'Settled' : fmt(d.remainingAmount),
+                  ];
+                }).toList(),
+                headerStyle: pw.TextStyle(
+                  fontWeight: pw.FontWeight.bold,
+                  color: PdfColors.white,
+                ),
+                headerDecoration:
+                    const pw.BoxDecoration(color: PdfColors.blueGrey800),
+                cellHeight: 24,
+                cellAlignments: {
+                  0: pw.Alignment.centerLeft,
+                  1: pw.Alignment.centerLeft,
+                  2: pw.Alignment.centerRight,
+                  3: pw.Alignment.centerRight,
+                  4: pw.Alignment.centerRight,
+                },
+              ),
+              pw.SizedBox(height: 20),
+            ],
+
+            // Transactions Table
+            pw.Text(
+              'Transactions Log (${monthTransactions.length})',
+              style: pw.TextStyle(
+                fontSize: 14,
+                fontWeight: pw.FontWeight.bold,
+                color: PdfColors.teal900,
+              ),
+            ),
+            pw.SizedBox(height: 8),
+            if (monthTransactions.isEmpty)
+              pw.Text(
+                'No transactions recorded for $periodLabel.',
+                style: const pw.TextStyle(color: PdfColors.grey600),
+              )
+            else
+              pw.TableHelper.fromTextArray(
+                headers: ['Date', 'Category', 'Method', 'Note', 'Amount'],
+                data: monthTransactions.map((t) {
+                  return [
+                    DateFormat('yyyy-MM-dd').format(t.date),
+                    t.categoryName,
+                    t.paymentMethod,
+                    t.note ?? '-',
+                    CurrencyHelper.format(
+                      t.isIncome ? t.amount : -t.amount,
+                      currencyCode: currencyCode,
+                      showSign: true,
+                    ),
+                  ];
+                }).toList(),
+                headerStyle: pw.TextStyle(
+                  fontWeight: pw.FontWeight.bold,
+                  color: PdfColors.white,
+                ),
+                headerDecoration:
+                    const pw.BoxDecoration(color: PdfColors.teal700),
                 cellHeight: 22,
                 cellAlignments: {
                   0: pw.Alignment.centerLeft,
@@ -175,7 +360,7 @@ class PdfExportService {
     final Uint8List pdfBytes = await pdf.save();
     await Printing.layoutPdf(
       onLayout: (PdfPageFormat format) async => pdfBytes,
-      name: 'Budget_Master_Statement_${DateFormat('yyyyMMdd').format(DateTime.now())}.pdf',
+      name: 'Budget_Master_${DateFormat('yyyyMM').format(month)}.pdf',
     );
   }
 
@@ -186,7 +371,7 @@ class PdfExportService {
     PdfColor textColor,
   ) {
     return pw.Container(
-      width: 110,
+      width: 115,
       padding: const pw.EdgeInsets.all(8),
       decoration: pw.BoxDecoration(
         color: bgColor,

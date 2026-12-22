@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:budget_master/core/resources/icons_manager.dart';
 import 'package:budget_master/core/resources/strings_manager.dart';
+import 'package:budget_master/core/services/currency_helper.dart';
 import 'package:budget_master/features/budget/presentation/manager/budget_cubit.dart';
+import 'package:budget_master/features/budget/presentation/manager/budget_state.dart';
 import 'package:budget_master/features/category/data/models/category_model.dart';
 
 class BudgetCategoryWidget extends StatelessWidget {
@@ -12,24 +13,20 @@ class BudgetCategoryWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final budgetState = context.watch<BudgetCubit>().state;
+    final currencyCode =
+        budgetState is BudgetLoaded ? budgetState.budget.currencyCode : 'USD';
+
     return Card(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      elevation: 3,
+      margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
       child: ListTile(
-        leading: SizedBox(
-          width: 50,
-          height: 50,
-          child: Icon(category.icon),
+        leading: Icon(category.icon, color: category.color, size: 28),
+        title: Text(
+          category.name,
+          style: const TextStyle(fontWeight: FontWeight.w700),
         ),
-        title: Text(category.name,
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
         subtitle: Text(
-            "${AppStrings.spent} \$${category.spentAmount.toStringAsFixed(2)} / \$${category.totalAmount.toStringAsFixed(2)}"),
-        trailing: IconButton(
-          icon: const Icon(AppIcons.delete, color: Colors.red),
-          onPressed: () {
-            context.read<BudgetCubit>().deleteCategory(category.name);
-          },
+          '${AppStrings.spent} ${CurrencyHelper.format(category.spentAmount, currencyCode: currencyCode)} / ${CurrencyHelper.format(category.totalAmount, currencyCode: currencyCode)}',
         ),
       ),
     );

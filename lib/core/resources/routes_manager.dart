@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:budget_master/features/budget/presentation/manager/budget_cubit.dart';
-import 'package:budget_master/features/budget/presentation/manager/budget_state.dart';
 import 'package:budget_master/core/resources/strings_manager.dart';
 import 'package:budget_master/features/nav_bar/presentation/views/nav_bar.dart';
 import 'package:budget_master/features/set_up_user/presentation/view/set_up_screen_view.dart';
@@ -44,12 +43,7 @@ class RouteGenerator {
               value: budgetCubit,
               child: AddCategoryScreen(
                 onCategoryAdded: (newCategory) {
-                  final currentBudget =
-                      (budgetCubit.state as BudgetLoaded).budget;
-                  final updatedBudget = currentBudget.copyWith(
-                    categories: [...currentBudget.categories, newCategory],
-                  );
-                  budgetCubit.updateBudget(updatedBudget);
+                  budgetCubit.addCategory(newCategory);
                 },
               ),
             );
@@ -70,11 +64,10 @@ class RouteGenerator {
 
   static Route<dynamic> unDefinedRoute() {
     return MaterialPageRoute(
-        builder: (context) => Scaffold(
-              appBar: AppBar(
-                title: const Text(AppStrings.noRouteTitle),
-              ),
-              body: const Center(child: Text(AppStrings.noRouteFound)),
-            ));
+      builder: (context) => Scaffold(
+        appBar: AppBar(title: const Text(AppStrings.noRouteTitle)),
+        body: const Center(child: Text(AppStrings.noRouteFound)),
+      ),
+    );
   }
 }

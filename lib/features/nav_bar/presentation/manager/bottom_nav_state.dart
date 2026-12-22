@@ -1,10 +1,6 @@
-import 'package:equatable/equatable.dart';
-
-class BottomNavState extends Equatable {
+class BottomNavState {
   final int selectedIndex;
+  final int wealthSubTab; // 0 = Budget, 1 = Goals, 2 = Assets, 3 = Debts
 
-  const BottomNavState(this.selectedIndex);
-
-  @override
-  List<Object> get props => [selectedIndex];
+  const BottomNavState(this.selectedIndex, {this.wealthSubTab = 0});
 }

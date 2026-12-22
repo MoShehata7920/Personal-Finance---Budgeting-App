@@ -1,6 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:bloc_test/bloc_test.dart';
+import 'package:budget_master/features/budget/data/models/asset_model.dart';
 import 'package:budget_master/features/budget/data/models/budget_model.dart';
+import 'package:budget_master/features/budget/data/models/debt_model.dart';
+import 'package:budget_master/features/budget/data/models/monthly_check_in_model.dart';
+import 'package:budget_master/features/budget/data/models/savings_goal_model.dart';
 import 'package:budget_master/features/budget/domain/repositories/budget_repository.dart';
 import 'package:budget_master/features/budget/presentation/manager/budget_cubit.dart';
 import 'package:budget_master/features/budget/presentation/manager/budget_state.dart';
@@ -13,9 +17,18 @@ class MockBudgetRepository implements IBudgetRepository {
     totalSpent: 0.0,
     totalIncome: 0.0,
     categories: [
-      CategoryBudget(name: 'Food', totalAmount: 500, spentAmount: 0, iconIndex: 0),
+      CategoryBudget(
+        name: 'Food',
+        totalAmount: 500,
+        spentAmount: 0,
+        iconIndex: 0,
+      ),
     ],
     transactions: [],
+    savingsGoals: [],
+    assets: [],
+    monthlyCheckIns: {},
+    currencyCode: 'USD',
   );
 
   @override
@@ -57,8 +70,9 @@ class MockBudgetRepository implements IBudgetRepository {
   @override
   Future<BudgetModel> deleteTransaction(
       BudgetModel currentBudget, String transactionId) async {
-    final updatedTransactions =
-        currentBudget.transactions.where((t) => t.id != transactionId).toList();
+    final updatedTransactions = currentBudget.transactions
+        .where((t) => t.id != transactionId)
+        .toList();
     _budget = currentBudget.copyWith(transactions: updatedTransactions);
     return _budget;
   }
@@ -74,11 +88,124 @@ class MockBudgetRepository implements IBudgetRepository {
   }
 
   @override
+  Future<BudgetModel> addCategory(
+      BudgetModel currentBudget, CategoryBudget category) async {
+    _budget = currentBudget.copyWith(
+      categories: [...currentBudget.categories, category],
+    );
+    return _budget;
+  }
+
+  @override
+  Future<BudgetModel> updateCategory(BudgetModel currentBudget, String oldName,
+      CategoryBudget updatedCategory) async {
+    final updated = currentBudget.categories
+        .map((c) => c.name == oldName ? updatedCategory : c)
+        .toList();
+    _budget = currentBudget.copyWith(categories: updated);
+    return _budget;
+  }
+
+  @override
   Future<BudgetModel> deleteCategory(
       BudgetModel currentBudget, String categoryName) async {
     final updatedCategories =
         currentBudget.categories.where((c) => c.name != categoryName).toList();
     _budget = currentBudget.copyWith(categories: updatedCategories);
+    return _budget;
+  }
+
+  @override
+  Future<BudgetModel> addSavingsGoal(
+      BudgetModel currentBudget, SavingsGoalModel goal) async {
+    _budget = currentBudget.copyWith(
+      savingsGoals: [...currentBudget.savingsGoals, goal],
+    );
+    return _budget;
+  }
+
+  @override
+  Future<BudgetModel> updateSavingsGoal(
+      BudgetModel currentBudget, SavingsGoalModel updatedGoal) async {
+    final updated = currentBudget.savingsGoals
+        .map((g) => g.id == updatedGoal.id ? updatedGoal : g)
+        .toList();
+    _budget = currentBudget.copyWith(savingsGoals: updated);
+    return _budget;
+  }
+
+  @override
+  Future<BudgetModel> deleteSavingsGoal(
+      BudgetModel currentBudget, String goalId) async {
+    final updated =
+        currentBudget.savingsGoals.where((g) => g.id != goalId).toList();
+    _budget = currentBudget.copyWith(savingsGoals: updated);
+    return _budget;
+  }
+
+  @override
+  Future<BudgetModel> saveMonthlyCheckIn(
+      BudgetModel currentBudget, MonthlyCheckInModel checkIn) async {
+    final updatedMap =
+        Map<String, MonthlyCheckInModel>.from(currentBudget.monthlyCheckIns);
+    updatedMap[checkIn.monthKey] = checkIn;
+    _budget = currentBudget.copyWith(monthlyCheckIns: updatedMap);
+    return _budget;
+  }
+
+  @override
+  Future<BudgetModel> addAsset(
+      BudgetModel currentBudget, AssetModel asset) async {
+    _budget = currentBudget.copyWith(
+      assets: [...currentBudget.assets, asset],
+    );
+    return _budget;
+  }
+
+  @override
+  Future<BudgetModel> updateAsset(
+      BudgetModel currentBudget, AssetModel updatedAsset) async {
+    final updated = currentBudget.assets
+        .map((a) => a.id == updatedAsset.id ? updatedAsset : a)
+        .toList();
+    _budget = currentBudget.copyWith(assets: updated);
+    return _budget;
+  }
+
+  @override
+  Future<BudgetModel> deleteAsset(
+      BudgetModel currentBudget, String assetId) async {
+    final updated =
+        currentBudget.assets.where((a) => a.id != assetId).toList();
+    _budget = currentBudget.copyWith(assets: updated);
+    return _budget;
+  }
+
+  @override
+  Future<BudgetModel> addDebt(
+      BudgetModel currentBudget, DebtModel debt) async {
+    _budget = currentBudget.copyWith(
+      debts: [...currentBudget.debts, debt],
+    );
+    return _budget;
+  }
+
+  @override
+  Future<BudgetModel> updateDebt(
+      BudgetModel currentBudget, DebtModel updatedDebt) async {
+    final updated = currentBudget.debts
+        .map((d) => d.id == updatedDebt.id ? updatedDebt : d)
+        .toList();
+    _budget = currentBudget.copyWith(debts: updated);
+    return _budget;
+  }
+
+  @override
+  Future<BudgetModel> deleteDebt(
+      BudgetModel currentBudget, String debtId) async {
+    final updated =
+        currentBudget.debts.where((d) => d.id != debtId).toList();
+    _budget = currentBudget.copyWith(debts: updated);
     return _budget;
   }
 
@@ -90,6 +217,9 @@ class MockBudgetRepository implements IBudgetRepository {
       totalIncome: 0,
       categories: [],
       transactions: [],
+      savingsGoals: [],
+      assets: [],
+      monthlyCheckIns: {},
     );
     return _budget;
   }
@@ -164,5 +294,291 @@ void main() {
         ),
       ],
     );
+
+    blocTest<BudgetCubit, BudgetState>(
+      'adds savings goal and contributes funds properly',
+      build: () => BudgetCubit(repository: mockRepository),
+      act: (cubit) async {
+        await cubit.loadBudgetData();
+        await cubit.addSavingsGoal(
+          const SavingsGoalModel(
+            id: 'g1',
+            name: 'Emergency Fund',
+            targetAmount: 1000,
+            savedAmount: 100,
+          ),
+        );
+        await cubit.contributeToGoal('g1', 250);
+      },
+      expect: () => [
+        isA<BudgetLoaded>(),
+        isA<BudgetLoaded>().having(
+          (s) => s.budget.savingsGoals.length,
+          'savingsGoals length',
+          1,
+        ),
+        isA<BudgetLoaded>().having(
+          (s) => s.budget.savingsGoals.first.savedAmount,
+          'savedAmount',
+          350.0,
+        ),
+      ],
+    );
+
+    blocTest<BudgetCubit, BudgetState>(
+      'saves monthly check-in and tracks gold asset value',
+      build: () => BudgetCubit(repository: mockRepository),
+      act: (cubit) async {
+        await cubit.loadBudgetData();
+        await cubit.saveMonthlyCheckIn(
+          MonthlyCheckInModel(
+            monthKey: '2026-12',
+            startingAmount: 2000,
+            startDate: DateTime(2026, 12, 1),
+            targetEndAmount: 2500,
+          ),
+        );
+        await cubit.addAsset(
+          AssetModel(
+            id: 'a1',
+            name: '21K Gold Coins',
+            assetType: 'Gold',
+            quantity: 10,
+            unit: 'g',
+            unitPrice: 85,
+            acquiredDate: DateTime(2026, 12, 10),
+          ),
+        );
+      },
+      expect: () => [
+        isA<BudgetLoaded>(),
+        isA<BudgetLoaded>().having(
+          (s) => s.budget.checkInForMonth(DateTime(2026, 12))?.startingAmount,
+          'startingAmount',
+          2000.0,
+        ),
+        isA<BudgetLoaded>().having(
+          (s) => s.budget.totalAssetsValue,
+          'totalAssetsValue',
+          850.0,
+        ),
+      ],
+    );
+
+    blocTest<BudgetCubit, BudgetState>(
+      'tracks money owed to me and money I owe with partial payments',
+      build: () => BudgetCubit(repository: mockRepository),
+      act: (cubit) async {
+        await cubit.loadBudgetData();
+        await cubit.addDebt(
+          DebtModel(
+            id: 'd1',
+            personName: 'Ahmed',
+            amount: 500,
+            direction: DebtDirection.owedToMe,
+            createdDate: DateTime(2026, 12, 10),
+          ),
+        );
+        await cubit.addDebt(
+          DebtModel(
+            id: 'd2',
+            personName: 'Sara',
+            amount: 200,
+            direction: DebtDirection.iOwe,
+            createdDate: DateTime(2026, 12, 12),
+          ),
+        );
+        await cubit.recordDebtPayment('d1', 150);
+      },
+      expect: () => [
+        isA<BudgetLoaded>(),
+        isA<BudgetLoaded>().having(
+          (s) => s.budget.totalOwedToMe,
+          'totalOwedToMe',
+          500.0,
+        ),
+        isA<BudgetLoaded>().having(
+          (s) => s.budget.netDebtPosition,
+          'netDebtPosition',
+          300.0,
+        ),
+        isA<BudgetLoaded>()
+            .having((s) => s.budget.totalOwedToMe, 'totalOwedToMe', 350.0)
+            .having((s) => s.budget.netDebtPosition, 'netDebtPosition', 150.0),
+      ],
+    );
+
+    blocTest<BudgetCubit, BudgetState>(
+      'updates currency and monthly budget',
+      build: () => BudgetCubit(repository: mockRepository),
+      act: (cubit) async {
+        await cubit.loadBudgetData();
+        await cubit.updateCurrency('EUR');
+        await cubit.setMonthlyBudget(3200);
+      },
+      expect: () => [
+        isA<BudgetLoaded>(),
+        isA<BudgetLoaded>().having(
+          (s) => s.budget.currencyCode,
+          'currencyCode',
+          'EUR',
+        ),
+        isA<BudgetLoaded>().having(
+          (s) => s.budget.totalBudget,
+          'totalBudget',
+          3200.0,
+        ),
+      ],
+    );
+  });
+
+  group('BudgetModel Analytics & Wealth Tests', () {
+    test('last7DaysExpenses only counts expenses within the last 7 days', () {
+      final ref = DateTime(2026, 12, 22, 12, 0);
+      final budget = BudgetModel(
+        totalBudget: 2000,
+        totalSpent: 150,
+        totalIncome: 500,
+        categories: [],
+        transactions: [
+          TransactionModel(
+            id: '1',
+            categoryName: 'Food',
+            amount: 40,
+            date: DateTime(2026, 12, 22, 9, 0),
+            type: TransactionType.expense,
+          ),
+          TransactionModel(
+            id: '2',
+            categoryName: 'Salary',
+            amount: 500,
+            date: DateTime(2026, 12, 22, 10, 0),
+            type: TransactionType.income,
+          ),
+          TransactionModel(
+            id: '3',
+            categoryName: 'Food',
+            amount: 110,
+            date: DateTime(2026, 12, 8, 9, 0),
+            type: TransactionType.expense,
+          ),
+        ],
+      );
+
+      final last7 = budget.last7DaysExpenses(referenceDate: ref);
+      expect(last7.length, 7);
+      expect(last7.last.value, 40.0);
+      final total = last7.fold<double>(0.0, (s, e) => s + e.value);
+      expect(total, 40.0);
+    });
+
+    test('monthly filtering and savings rate calculate accurately', () {
+      final dec = DateTime(2026, 12, 1);
+      final budget = BudgetModel(
+        totalBudget: 1000,
+        totalSpent: 400,
+        totalIncome: 1000,
+        categories: [],
+        transactions: [
+          TransactionModel(
+            id: '1',
+            categoryName: 'Salary',
+            amount: 1000,
+            date: DateTime(2026, 12, 5),
+            type: TransactionType.income,
+          ),
+          TransactionModel(
+            id: '2',
+            categoryName: 'Food',
+            amount: 300,
+            date: DateTime(2026, 12, 10),
+            type: TransactionType.expense,
+          ),
+          TransactionModel(
+            id: '3',
+            categoryName: 'Food',
+            amount: 100,
+            date: DateTime(2026, 11, 20),
+            type: TransactionType.expense,
+          ),
+        ],
+      );
+
+      expect(budget.spentForMonth(dec), 300.0);
+      expect(budget.incomeForMonth(dec), 1000.0);
+      expect(budget.netBalanceForMonth(dec), 700.0);
+      expect(budget.savingsRateForMonth(dec), closeTo(0.7, 0.001));
+    });
+
+    test('monthly check-in computes live balance, goal progress, and net worth',
+        () {
+      final dec = DateTime(2026, 12, 1);
+      final budget = BudgetModel(
+        totalBudget: 1500,
+        totalSpent: 400,
+        totalIncome: 1000,
+        categories: [],
+        transactions: [
+          TransactionModel(
+            id: '1',
+            categoryName: 'Salary',
+            amount: 1000,
+            date: DateTime(2026, 12, 5),
+            type: TransactionType.income,
+          ),
+          TransactionModel(
+            id: '2',
+            categoryName: 'Food',
+            amount: 400,
+            date: DateTime(2026, 12, 10),
+            type: TransactionType.expense,
+          ),
+        ],
+        assets: [
+          AssetModel(
+            id: 'a1',
+            name: '24K Gold Bar',
+            assetType: 'Gold',
+            quantity: 20,
+            unit: 'g',
+            unitPrice: 100,
+            acquiredDate: DateTime(2026, 12, 1),
+          ),
+        ],
+        monthlyCheckIns: {
+          '2026-12': MonthlyCheckInModel(
+            monthKey: '2026-12',
+            startingAmount: 1000,
+            startDate: DateTime(2026, 12, 1),
+            targetEndAmount: 2000,
+          ),
+        },
+      );
+
+      // Live balance = 1000 (start) + 1000 (income) - 400 (expense) = 1600
+      expect(budget.currentMonthBalance(dec), 1600.0);
+      expect(budget.monthGoalProgress(dec), closeTo(0.8, 0.001));
+      expect(budget.monthGoalDelta(dec), -400.0);
+      // Net worth = 1600 (cash) + 2000 (gold) = 3600
+      expect(budget.totalNetWorthForMonth(dec), 3600.0);
+
+      // Once actual ending balance is recorded, it overrides the live estimate
+      final closed = budget.copyWith(
+        monthlyCheckIns: {
+          '2026-12': MonthlyCheckInModel(
+            monthKey: '2026-12',
+            startingAmount: 1000,
+            startDate: DateTime(2026, 12, 1),
+            targetEndAmount: 2000,
+            endingAmount: 2150,
+            endDate: DateTime(2026, 12, 31),
+          ),
+        },
+      );
+      expect(closed.currentMonthBalance(dec), 2150.0);
+      expect(closed.monthGoalProgress(dec), 1.0);
+      expect(closed.monthGoalDelta(dec), 150.0);
+      expect(closed.totalNetWorthForMonth(dec), 4150.0);
+    });
   });
 }
