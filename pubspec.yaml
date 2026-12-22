@@ -20,11 +20,15 @@ dependencies:
   google_mobile_ads: ^7.0.0
   image_picker: ^1.2.1
   intl: ^0.20.2
+  path_provider: ^2.1.5
+  pdf: ^3.11.1
+  printing: ^5.13.2
   shared_preferences: ^2.5.4
   url_launcher: ^6.3.2
   uuid: ^4.5.2
 
 dev_dependencies:
+  bloc_test: ^10.0.0
   flutter_launcher_icons: ^0.14.4
   flutter_lints: ^6.0.0
   flutter_test:

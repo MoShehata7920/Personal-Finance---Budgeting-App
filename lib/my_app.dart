@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:budget_master/core/resources/routes_manager.dart';
+import 'package:budget_master/core/resources/theme_manager.dart';
 import 'package:budget_master/features/settings/presentation/manager/theme_cubit.dart';
 
 class MyApp extends StatelessWidget {
@@ -13,8 +14,8 @@ class MyApp extends StatelessWidget {
         return MaterialApp(
           debugShowCheckedModeBanner: false,
           themeMode: themeMode,
-          theme: ThemeData.light(),
-          darkTheme: ThemeData.dark(),
+          theme: ThemeManager.lightTheme,
+          darkTheme: ThemeManager.darkTheme,
           onGenerateRoute: RouteGenerator.getRoute,
           initialRoute: Routes.splashRoute,
         );

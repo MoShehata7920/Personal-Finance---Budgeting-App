@@ -1,9 +1,15 @@
+enum TransactionType {
+  expense,
+  income,
+}
+
 class TransactionModel {
   final String id;
   final String categoryName;
   final double amount;
   final DateTime date;
   final String? note;
+  final TransactionType type;
 
   TransactionModel({
     required this.id,
@@ -11,7 +17,29 @@ class TransactionModel {
     required this.amount,
     required this.date,
     this.note,
+    this.type = TransactionType.expense,
   });
+
+  bool get isIncome => type == TransactionType.income;
+  bool get isExpense => type == TransactionType.expense;
+
+  TransactionModel copyWith({
+    String? id,
+    String? categoryName,
+    double? amount,
+    DateTime? date,
+    String? note,
+    TransactionType? type,
+  }) {
+    return TransactionModel(
+      id: id ?? this.id,
+      categoryName: categoryName ?? this.categoryName,
+      amount: amount ?? this.amount,
+      date: date ?? this.date,
+      note: note ?? this.note,
+      type: type ?? this.type,
+    );
+  }
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -19,14 +47,27 @@ class TransactionModel {
         'amount': amount,
         'date': date.toIso8601String(),
         'note': note,
+        'type': type.name,
       };
 
-  factory TransactionModel.fromJson(Map<String, dynamic> json) =>
-      TransactionModel(
-        id: json['id'],
-        categoryName: json['categoryName'],
-        amount: json['amount'],
-        date: DateTime.parse(json['date']),
-        note: json['note'],
+  factory TransactionModel.fromJson(Map<String, dynamic> json) {
+    TransactionType parsedType = TransactionType.expense;
+    if (json['type'] != null) {
+      parsedType = TransactionType.values.firstWhere(
+        (e) => e.name == json['type'],
+        orElse: () => TransactionType.expense,
       );
+    }
+
+    return TransactionModel(
+      id: json['id'] ?? '',
+      categoryName: json['categoryName'] ?? '',
+      amount: (json['amount'] as num?)?.toDouble() ?? 0.0,
+      date: json['date'] != null
+          ? DateTime.parse(json['date'])
+          : DateTime.now(),
+      note: json['note'],
+      type: parsedType,
+    );
+  }
 }
