@@ -20,7 +20,6 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final user = context.watch<UserCubit>().state;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final isAr = context.isArabic;
 
     return Scaffold(
       appBar: AppBar(
