@@ -7,22 +7,8 @@ import 'package:budget_master/core/services/currency_helper.dart';
 import 'package:budget_master/features/budget/presentation/manager/budget_cubit.dart';
 import 'package:budget_master/features/budget/presentation/manager/budget_state.dart';
 
-class BudgetControlScreenBody extends StatefulWidget {
+class BudgetControlScreenBody extends StatelessWidget {
   const BudgetControlScreenBody({super.key});
-
-  @override
-  State<BudgetControlScreenBody> createState() =>
-      _BudgetControlScreenBodyState();
-}
-
-class _BudgetControlScreenBodyState extends State<BudgetControlScreenBody> {
-  final TextEditingController _budgetController = TextEditingController();
-
-  @override
-  void dispose() {
-    _budgetController.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -39,72 +25,10 @@ class _BudgetControlScreenBodyState extends State<BudgetControlScreenBody> {
         }
 
         final budget = state.budget;
-        final symbol = CurrencyHelper.byCode(budget.currencyCode).symbol.trim();
 
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Monthly Budget Limit',
-                      style:
-                          TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Current: ${CurrencyHelper.format(budget.totalBudget, currencyCode: budget.currencyCode)}',
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: ColorManager.primary,
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: _budgetController,
-                            keyboardType: const TextInputType.numberWithOptions(
-                                decimal: true),
-                            decoration: InputDecoration(
-                              labelText: 'Set exact monthly budget',
-                              prefixText: '$symbol ',
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        ElevatedButton(
-                          onPressed: () {
-                            final amount = double.tryParse(
-                                _budgetController.text.trim());
-                            if (amount != null && amount >= 0) {
-                              context
-                                  .read<BudgetCubit>()
-                                  .setMonthlyBudget(amount);
-                              _budgetController.clear();
-                              FocusScope.of(context).unfocus();
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                    content: Text('Monthly budget updated')),
-                              );
-                            }
-                          },
-                          child: const Text('Update'),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -122,7 +46,6 @@ class _BudgetControlScreenBodyState extends State<BudgetControlScreenBody> {
               ],
             ),
             const SizedBox(height: 8),
-
             Card(
               child: ListView.separated(
                 shrinkWrap: true,
@@ -162,7 +85,6 @@ class _BudgetControlScreenBodyState extends State<BudgetControlScreenBody> {
               ),
             ),
             const SizedBox(height: 24),
-
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
                 foregroundColor: ColorManager.expense,
@@ -185,7 +107,7 @@ class _BudgetControlScreenBodyState extends State<BudgetControlScreenBody> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Reset All Budget Data?'),
         content: const Text(
-          'This will clear all transactions, savings goals, and reset your categories to defaults.',
+          'This will clear all transactions, savings goals, assets, debts, and reset your categories to defaults.',
         ),
         actions: [
           TextButton(

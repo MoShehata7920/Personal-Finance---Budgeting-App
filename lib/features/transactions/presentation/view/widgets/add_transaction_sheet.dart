@@ -580,12 +580,13 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
       );
       cubit.addTransaction(tx);
 
-      // Warn if expense exceeds monthly budget
+      // Warn if expense exceeds this month's available money
       final budget = state.budget;
+      final monthFunds = budget.availableFundsForMonth(_selectedDate);
       final monthSpent = budget.spentForMonth(_selectedDate);
       if (_type == TransactionType.expense &&
-          budget.totalBudget > 0 &&
-          monthSpent + amount > budget.totalBudget) {
+          monthFunds > 0 &&
+          monthSpent + amount > monthFunds) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(AppStrings.transactionExceedTotalBudget),

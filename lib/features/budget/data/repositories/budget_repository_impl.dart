@@ -17,7 +17,7 @@ class BudgetRepositoryImpl implements IBudgetRepository {
     }
 
     final starterBudget = BudgetModel(
-      totalBudget: 2500.0,
+      totalBudget: 0.0,
       totalSpent: 0.0,
       totalIncome: 0.0,
       categories: CategoryBudget.defaultCategories(),

@@ -49,22 +49,29 @@ class BudgetModel {
     return monthlyCheckIns[MonthlyCheckInModel.keyForMonth(month)];
   }
 
+  /// Total money available in [month]:
+  /// Starting money assigned for [month] + all income added in [month].
+  /// Strictly isolated per month so changing one month never affects another.
+  double availableFundsForMonth(DateTime month) {
+    final start = checkInForMonth(month)?.startingAmount ?? 0.0;
+    return start + incomeForMonth(month);
+  }
+
+  List<TransactionModel> incomesForMonth(DateTime month) {
+    final list = transactionsForMonth(month).where((t) => t.isIncome).toList();
+    list.sort((a, b) => b.date.compareTo(a.date));
+    return list;
+  }
+
   /// Live estimated cash balance for [month]:
   /// - If the user recorded an actual end-of-month balance, returns that.
-  /// - Else if the user recorded a starting balance for the month, returns
-  ///   `startingAmount + incomeForMonth - spentForMonth`.
-  /// - Otherwise returns `netBalanceForMonth(month)`.
+  /// - Otherwise returns `availableFundsForMonth(month) - spentForMonth(month)`.
   double currentMonthBalance(DateTime month) {
     final checkIn = checkInForMonth(month);
     if (checkIn?.endingAmount != null) {
       return checkIn!.endingAmount!;
     }
-    if (checkIn?.startingAmount != null) {
-      return checkIn!.startingAmount! +
-          incomeForMonth(month) -
-          spentForMonth(month);
-    }
-    return netBalanceForMonth(month);
+    return availableFundsForMonth(month) - spentForMonth(month);
   }
 
   /// Total net worth combining the selected month's liquid balance + all assets.
@@ -113,7 +120,7 @@ class BudgetModel {
   }
 
   double remainingBudgetForMonth(DateTime month) {
-    return totalBudget - spentForMonth(month);
+    return availableFundsForMonth(month) - spentForMonth(month);
   }
 
   double categorySpentForMonth(String categoryName, DateTime month) {
@@ -175,7 +182,8 @@ class BudgetModel {
 
   double safeDailySpendRemaining(DateTime month, {DateTime? now}) {
     final current = now ?? DateTime.now();
-    if (totalBudget <= 0) return 0.0;
+    final funds = availableFundsForMonth(month);
+    if (funds <= 0) return 0.0;
     final remaining = remainingBudgetForMonth(month);
     if (remaining <= 0) return 0.0;
 

@@ -75,8 +75,8 @@ class PdfExportService {
               mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
               children: [
                 _buildSummaryBox(
-                  'Monthly Budget',
-                  fmt(budget.totalBudget),
+                  'Month Funds',
+                  fmt(budget.availableFundsForMonth(month)),
                   PdfColors.blue100,
                   PdfColors.blue900,
                 ),

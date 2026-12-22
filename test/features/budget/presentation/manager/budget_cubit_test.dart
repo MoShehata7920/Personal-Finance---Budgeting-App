@@ -580,5 +580,51 @@ void main() {
       expect(closed.monthGoalDelta(dec), 150.0);
       expect(closed.totalNetWorthForMonth(dec), 4150.0);
     });
+
+    test('income and starting money are strictly isolated per month', () {
+      final nov = DateTime(2026, 11, 1);
+      final dec = DateTime(2026, 12, 1);
+      final jan = DateTime(2027, 1, 1);
+
+      final budget = BudgetModel(
+        totalBudget: 0,
+        totalSpent: 200,
+        totalIncome: 3000,
+        categories: [],
+        monthlyCheckIns: {
+          '2026-12': MonthlyCheckInModel(
+            monthKey: '2026-12',
+            startingAmount: 500,
+            startDate: DateTime(2026, 12, 1),
+          ),
+        },
+        transactions: [
+          TransactionModel(
+            id: 'inc-dec',
+            categoryName: 'Salary',
+            amount: 3000,
+            date: DateTime(2026, 12, 5),
+            type: TransactionType.income,
+          ),
+          TransactionModel(
+            id: 'exp-dec',
+            categoryName: 'Food',
+            amount: 200,
+            date: DateTime(2026, 12, 6),
+            type: TransactionType.expense,
+          ),
+        ],
+      );
+
+      // December has 500 start + 3000 income = 3500 funds, 3300 remaining
+      expect(budget.availableFundsForMonth(dec), 3500.0);
+      expect(budget.remainingBudgetForMonth(dec), 3300.0);
+      expect(budget.incomesForMonth(dec).length, 1);
+
+      // November and January are completely untouched (0 funds)
+      expect(budget.availableFundsForMonth(nov), 0.0);
+      expect(budget.availableFundsForMonth(jan), 0.0);
+      expect(budget.incomesForMonth(jan), isEmpty);
+    });
   });
 }

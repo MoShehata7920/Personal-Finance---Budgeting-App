@@ -28,17 +28,17 @@ class _BalanceCardState extends State<BalanceCard> {
     final budget = widget.budget;
     final selectedMonth = widget.selectedMonth;
     final income = budget.incomeForMonth(selectedMonth);
+    final availableFunds = budget.availableFundsForMonth(selectedMonth);
     final spent = budget.spentForMonth(selectedMonth);
-    final netBalance = income - spent;
+    final currentCash = budget.currentMonthBalance(selectedMonth);
     final totalNetWorth = budget.totalNetWorthForMonth(selectedMonth);
-    final remaining = budget.totalBudget - spent;
-    final double usageRatio = budget.totalBudget > 0
-        ? (spent / budget.totalBudget).clamp(0.0, 1.0)
+    final remaining = availableFunds - spent;
+    final double usageRatio = availableFunds > 0
+        ? (spent / availableFunds).clamp(0.0, 1.0)
         : 0.0;
-    final bool isOverBudget =
-        budget.totalBudget > 0 && spent > budget.totalBudget;
+    final bool isOverBudget = availableFunds > 0 && spent > availableFunds;
 
-    final heroValue = _showNetWorth ? totalNetWorth : netBalance;
+    final heroValue = _showNetWorth ? totalNetWorth : currentCash;
     final heroTitle = _showNetWorth
         ? context.tr('total_net_worth')
         : context.tr('net_balance');
@@ -208,7 +208,7 @@ class _BalanceCardState extends State<BalanceCard> {
                   ),
                 ),
 
-                if (budget.totalBudget > 0) ...[
+                if (availableFunds > 0) ...[
                   const SizedBox(height: 16),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,

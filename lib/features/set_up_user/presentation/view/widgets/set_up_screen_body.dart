@@ -7,6 +7,7 @@ import 'package:budget_master/core/resources/color_manager.dart';
 import 'package:budget_master/core/resources/routes_manager.dart';
 import 'package:budget_master/core/resources/strings_manager.dart';
 import 'package:budget_master/core/services/currency_helper.dart';
+import 'package:budget_master/features/budget/data/models/monthly_check_in_model.dart';
 import 'package:budget_master/features/budget/presentation/manager/budget_cubit.dart';
 import 'package:budget_master/features/set_up_user/presentation/manager/user_cubit.dart';
 import 'package:budget_master/features/settings/presentation/manager/locale_cubit.dart';
@@ -20,15 +21,14 @@ class SetUpScreenBody extends StatefulWidget {
 
 class _SetUpScreenBodyState extends State<SetUpScreenBody> {
   final TextEditingController _nameController = TextEditingController();
-  final TextEditingController _budgetController =
-      TextEditingController(text: '2500');
+  final TextEditingController _startingMoneyController = TextEditingController();
   File? _image;
   String _selectedCurrency = 'USD';
 
   @override
   void dispose() {
     _nameController.dispose();
-    _budgetController.dispose();
+    _startingMoneyController.dispose();
     super.dispose();
   }
 
@@ -60,9 +60,17 @@ class _SetUpScreenBodyState extends State<SetUpScreenBody> {
         await userCubit.updateUserImage(_image!.path);
       }
       await budgetCubit.updateCurrency(_selectedCurrency);
-      final parsedBudget = double.tryParse(_budgetController.text.trim());
-      if (parsedBudget != null && parsedBudget > 0) {
-        await budgetCubit.setMonthlyBudget(parsedBudget);
+      final startingMoney =
+          double.tryParse(_startingMoneyController.text.trim());
+      if (startingMoney != null && startingMoney > 0) {
+        final now = DateTime.now();
+        await budgetCubit.saveMonthlyCheckIn(
+          MonthlyCheckInModel(
+            monthKey: MonthlyCheckInModel.keyForMonth(now),
+            startingAmount: startingMoney,
+            startDate: now,
+          ),
+        );
       }
 
       if (!mounted) return;
@@ -234,13 +242,13 @@ class _SetUpScreenBodyState extends State<SetUpScreenBody> {
             const SizedBox(height: 14),
 
             TextField(
-              controller: _budgetController,
+              controller: _startingMoneyController,
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
               decoration: InputDecoration(
-                labelText: context.tr('monthly_budget_goal'),
+                labelText: context.tr('starting_money_optional'),
                 prefixText: '$symbol ',
-                prefixIcon: const Icon(Icons.flag_outlined),
+                prefixIcon: const Icon(Icons.payments_outlined),
               ),
             ),
             const SizedBox(height: 28),
