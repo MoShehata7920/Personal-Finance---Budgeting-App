@@ -144,8 +144,8 @@ class HomeScreenBody extends StatelessWidget {
                 CategoryDonutChart(budget: budget, selectedMonth: month),
                 const SizedBox(height: 16),
 
-                // 7-Day Spending Trend
-                SpendingChart(budget: budget),
+                // Spending Trend (Week / All Month toggle)
+                SpendingChart(budget: budget, selectedMonth: month),
                 const SizedBox(height: 22),
 
                 // Recent Activity

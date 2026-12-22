@@ -166,6 +166,24 @@ class BudgetModel {
     return result;
   }
 
+  List<MapEntry<DateTime, double>> dailyExpensesForMonth(DateTime month) {
+    final int daysInMonth = DateTime(month.year, month.month + 1, 0).day;
+    final List<MapEntry<DateTime, double>> result = [];
+
+    for (int d = 1; d <= daysInMonth; d++) {
+      final day = DateTime(month.year, month.month, d);
+      final sum = transactions
+          .where((t) =>
+              t.isExpense &&
+              t.date.year == day.year &&
+              t.date.month == day.month &&
+              t.date.day == day.day)
+          .fold<double>(0.0, (acc, t) => acc + t.amount);
+      result.add(MapEntry(day, sum));
+    }
+    return result;
+  }
+
   double dailyAverageSpend(DateTime month, {DateTime? now}) {
     final current = now ?? DateTime.now();
     final spent = spentForMonth(month);
