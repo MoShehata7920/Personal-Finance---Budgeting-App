@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:budget_master/core/resources/routes_manager.dart';
 import 'package:budget_master/core/resources/theme_manager.dart';
+import 'package:budget_master/core/widgets/app_lock_gate.dart';
 import 'package:budget_master/features/settings/presentation/manager/locale_cubit.dart';
 import 'package:budget_master/features/settings/presentation/manager/theme_cubit.dart';
 
@@ -32,6 +33,9 @@ class MyApp extends StatelessWidget {
               darkTheme: ThemeManager.darkTheme,
               onGenerateRoute: RouteGenerator.getRoute,
               initialRoute: Routes.splashRoute,
+              builder: (context, child) {
+                return AppLockGate(child: child ?? const SizedBox.shrink());
+              },
             );
           },
         );

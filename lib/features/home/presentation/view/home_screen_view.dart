@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:budget_master/core/localization/app_localizations.dart';
 import 'package:budget_master/core/resources/color_manager.dart';
+import 'package:budget_master/core/widgets/app_guide_sheet.dart';
 import 'package:budget_master/core/widgets/user_avatar.dart';
 import 'package:budget_master/features/home/presentation/view/widgets/home_screen_body.dart';
 import 'package:budget_master/features/set_up_user/presentation/manager/user_cubit.dart';
@@ -58,6 +59,16 @@ class HomeScreen extends StatelessWidget {
             ),
           ],
         ),
+        actions: [
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 14),
+            child: IconButton.filledTonal(
+              onPressed: () => AppGuideSheet.show(context),
+              tooltip: context.tr('app_guide_title'),
+              icon: const Icon(Icons.help_outline_rounded, size: 20),
+            ),
+          ),
+        ],
       ),
       body: const HomeScreenBody(),
     );

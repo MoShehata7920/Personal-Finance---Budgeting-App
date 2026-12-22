@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:budget_master/core/localization/app_localizations.dart';
 import 'package:budget_master/core/resources/color_manager.dart';
 import 'package:budget_master/core/services/currency_helper.dart';
+import 'package:budget_master/core/widgets/app_guide_sheet.dart';
 import 'package:budget_master/core/widgets/budget_shimmer.dart';
 import 'package:budget_master/core/widgets/month_selector.dart';
 import 'package:budget_master/features/budget/presentation/manager/budget_cubit.dart';
@@ -50,7 +51,10 @@ class HomeScreenBody extends StatelessWidget {
                     onResetToCurrent: () => cubit.selectMonth(DateTime.now()),
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
+
+                // First-time user dismissible Quick App Tour banner
+                const _QuickTourBanner(),
 
                 // Hero Wealth Balance Card (Tap pill to switch Cash <-> Net Worth)
                 BalanceCard(
@@ -316,6 +320,118 @@ class _QuickActionButton extends StatelessWidget {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _QuickTourBanner extends StatefulWidget {
+  const _QuickTourBanner();
+
+  @override
+  State<_QuickTourBanner> createState() => _QuickTourBannerState();
+}
+
+class _QuickTourBannerState extends State<_QuickTourBanner> {
+  bool _visible = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadStatus();
+  }
+
+  Future<void> _loadStatus() async {
+    final seen = await AppGuideSheet.hasSeenGuide();
+    if (!seen && mounted) {
+      setState(() => _visible = true);
+    }
+  }
+
+  Future<void> _dismiss() async {
+    await AppGuideSheet.markSeen();
+    if (mounted) setState(() => _visible = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_visible) return const SizedBox.shrink();
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: ColorManager.primary.withValues(alpha: isDark ? 0.16 : 0.1),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: ColorManager.primary.withValues(alpha: 0.35),
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(9),
+              decoration: BoxDecoration(
+                color: ColorManager.primary,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(Icons.auto_awesome_rounded,
+                  color: Colors.white, size: 18),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    context.tr('guide_banner_title'),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    context.tr('guide_banner_sub'),
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: isDark
+                          ? ColorManager.darkTextSecondary
+                          : ColorManager.lightTextSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 6),
+            TextButton(
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+              ),
+              onPressed: () async {
+                await AppGuideSheet.show(context);
+                if (mounted) setState(() => _visible = false);
+              },
+              child: Text(
+                context.tr('start_tour'),
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            IconButton(
+              onPressed: _dismiss,
+              icon: const Icon(Icons.close_rounded, size: 17),
+              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(),
+            ),
+          ],
         ),
       ),
     );

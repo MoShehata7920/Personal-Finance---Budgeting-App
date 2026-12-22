@@ -7,10 +7,12 @@ import 'package:budget_master/core/resources/routes_manager.dart';
 import 'package:budget_master/core/resources/strings_manager.dart';
 import 'package:budget_master/core/services/currency_helper.dart';
 import 'package:budget_master/core/services/pdf_export_service.dart';
+import 'package:budget_master/core/widgets/app_guide_sheet.dart';
 import 'package:budget_master/core/widgets/user_avatar.dart';
 import 'package:budget_master/features/budget/presentation/manager/budget_cubit.dart';
 import 'package:budget_master/features/budget/presentation/manager/budget_state.dart';
 import 'package:budget_master/features/set_up_user/presentation/manager/user_cubit.dart';
+import 'package:budget_master/features/settings/presentation/manager/app_lock_cubit.dart';
 import 'package:budget_master/features/settings/presentation/manager/locale_cubit.dart';
 import 'package:budget_master/features/settings/presentation/manager/theme_cubit.dart';
 
@@ -134,6 +136,47 @@ class SettingsScreenBody extends StatelessWidget {
                 ),
               ),
               const Divider(indent: 68),
+              BlocBuilder<AppLockCubit, AppLockState>(
+                builder: (context, lockState) {
+                  return SwitchListTile(
+                    secondary: const _IconBadge(
+                      icon: Icons.fingerprint_rounded,
+                      color: ColorManager.primary,
+                    ),
+                    title: Text(
+                      context.tr('biometric_lock'),
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w600, fontSize: 15),
+                    ),
+                    subtitle: Text(
+                      context.tr('biometric_lock_sub'),
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    value: lockState.isEnabled,
+                    onChanged: (val) async {
+                      final ok =
+                          await context.read<AppLockCubit>().setAppLockEnabled(
+                                val,
+                                reason: context.tr(val
+                                    ? 'biometric_reason_enable'
+                                    : 'biometric_reason_disable'),
+                              );
+                      if (!ok && context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              lockState.isSupported
+                                  ? context.tr('biometric_failed')
+                                  : context.tr('biometric_unavailable'),
+                            ),
+                          ),
+                        );
+                      }
+                    },
+                  );
+                },
+              ),
+              const Divider(indent: 68),
               ListTile(
                 leading: const _IconBadge(
                   icon: Icons.currency_exchange_rounded,
@@ -230,6 +273,24 @@ class SettingsScreenBody extends StatelessWidget {
         Card(
           child: Column(
             children: [
+              ListTile(
+                leading: const _IconBadge(
+                  icon: Icons.help_outline_rounded,
+                  color: ColorManager.primary,
+                ),
+                title: Text(
+                  context.tr('app_guide_title'),
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w600, fontSize: 15),
+                ),
+                subtitle: Text(
+                  context.tr('app_guide_sub'),
+                  style: const TextStyle(fontSize: 12),
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => AppGuideSheet.show(context),
+              ),
+              const Divider(indent: 68),
               ListTile(
                 leading: const _IconBadge(
                   icon: Icons.info_outline_rounded,
