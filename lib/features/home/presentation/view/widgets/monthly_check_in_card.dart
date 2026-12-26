@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import 'package:budget_master/core/localization/app_localizations.dart';
 import 'package:budget_master/core/resources/color_manager.dart';
 import 'package:budget_master/core/services/currency_helper.dart';
@@ -92,14 +92,49 @@ class MonthlyCheckInCard extends StatelessWidget {
         ? currentBalance - checkIn.startingAmount!
         : null;
 
+    // Detect if this is a "preserve / spending floor" goal (start >= goal)
+    // vs a "grow / save up" goal (goal > start).
+    final bool isPreserveGoal = checkIn.startingAmount != null &&
+        checkIn.targetEndAmount != null &&
+        checkIn.startingAmount! >= checkIn.targetEndAmount!;
+
     final bool reachedGoal = delta != null && delta >= 0;
+    final bool isOverspentBelowGoal =
+        delta != null && delta < 0 && (isPreserveGoal || (changeFromStart ?? 0) < 0);
+
     final Color statusColor = delta == null
         ? ColorManager.primary
         : (reachedGoal
             ? ColorManager.income
-            : (progress >= 0.75 ? ColorManager.warning : ColorManager.expense));
+            : (isOverspentBelowGoal
+                ? ColorManager.expense
+                : (progress >= 0.75
+                    ? ColorManager.warning
+                    : ColorManager.primary)));
+
+    final String badgeText = delta == null
+        ? ''
+        : (isOverspentBelowGoal
+            ? context.tr('below_goal_badge')
+            : (reachedGoal
+                ? (isPreserveGoal
+                    ? context.tr('on_track_badge')
+                    : context.tr('goal_met'))
+                : '${(progress * 100).round()}% ${context.tr('of_goal')}'));
+
+    // Progress bar ratio: for preserve goals when overspent, show full red warning bar
+    final double barValue = isOverspentBelowGoal ? 1.0 : progress;
 
     return Card(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(
+          color: isOverspentBelowGoal
+              ? ColorManager.expense.withValues(alpha: 0.65)
+              : (isDark ? ColorManager.darkDivider : ColorManager.lightDivider),
+          width: isOverspentBelowGoal ? 1.5 : 1,
+        ),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(18),
         child: Column(
@@ -114,14 +149,16 @@ class MonthlyCheckInCard extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.all(7),
                       decoration: BoxDecoration(
-                        color: statusColor.withValues(alpha: 0.14),
+                        color: statusColor.withValues(alpha: 0.16),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Icon(
-                        checkIn.hasEndingBalance
-                            ? Icons.verified_rounded
-                            : Icons.track_changes_rounded,
-                        size: 17,
+                        isOverspentBelowGoal
+                            ? Icons.warning_amber_rounded
+                            : (checkIn.hasEndingBalance
+                                ? Icons.verified_rounded
+                                : Icons.track_changes_rounded),
+                        size: 18,
                         color: statusColor,
                       ),
                     ),
@@ -153,24 +190,60 @@ class MonthlyCheckInCard extends StatelessWidget {
                 if (delta != null)
                   Container(
                     padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
-                      color: statusColor.withValues(alpha: 0.14),
+                      color: isOverspentBelowGoal
+                          ? ColorManager.expense
+                          : statusColor.withValues(alpha: 0.14),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
-                      reachedGoal
-                          ? context.tr('goal_met')
-                          : '${(progress * 100).round()}% ${context.tr('of_goal')}',
+                      badgeText,
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w800,
-                        color: statusColor,
+                        color: isOverspentBelowGoal ? Colors.white : statusColor,
                       ),
                     ),
                   ),
               ],
             ),
+
+            // Prominent Overspending Alert Banner when user drops below end-of-month goal
+            if (isOverspentBelowGoal) ...[
+              const SizedBox(height: 14),
+              Container(
+                width: double.infinity,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: ColorManager.expense
+                      .withValues(alpha: isDark ? 0.2 : 0.1),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: ColorManager.expense.withValues(alpha: 0.45),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.error_outline_rounded,
+                        color: ColorManager.expense, size: 20),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        '${context.tr('overspent_below_goal')} ${CurrencyHelper.format(delta.abs(), currencyCode: code)}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: ColorManager.expense,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+
             const SizedBox(height: 16),
 
             // Start -> Current/End -> Goal 3-Column Metrics
@@ -220,13 +293,13 @@ class MonthlyCheckInCard extends StatelessWidget {
               ],
             ),
 
-            // Progress Bar toward End-of-Month Goal
+            // Progress Bar + Status Line
             if (checkIn.hasTargetGoal) ...[
               const SizedBox(height: 14),
               ClipRRect(
                 borderRadius: BorderRadius.circular(8),
                 child: LinearProgressIndicator(
-                  value: progress,
+                  value: barValue,
                   minHeight: 8,
                   backgroundColor: isDark
                       ? ColorManager.darkDivider
@@ -240,9 +313,11 @@ class MonthlyCheckInCard extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      reachedGoal
-                          ? '${context.tr('ahead_of_goal')} ${CurrencyHelper.format(delta.abs(), currencyCode: code)}'
-                          : '${CurrencyHelper.format(delta!.abs(), currencyCode: code)} ${context.tr('away_from_goal')}',
+                      isOverspentBelowGoal
+                          ? '${context.tr('below_goal_badge')} (-${CurrencyHelper.format(delta.abs(), currencyCode: code, decimals: 0)})'
+                          : (reachedGoal
+                              ? '${isPreserveGoal ? context.tr('safe_above_goal') : context.tr('ahead_of_goal')} ${CurrencyHelper.format(delta.abs(), currencyCode: code)}'
+                              : '${CurrencyHelper.format(delta!.abs(), currencyCode: code)} ${context.tr('away_from_goal')}'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -254,14 +329,17 @@ class MonthlyCheckInCard extends StatelessWidget {
                   ),
                   if (changeFromStart != null) ...[
                     const SizedBox(width: 8),
-                    Text(
-                      '${CurrencyHelper.format(changeFromStart, currencyCode: code, showSign: true, decimals: 0)} vs start',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: changeFromStart >= 0
-                            ? ColorManager.income
-                            : ColorManager.expense,
+                    Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: Text(
+                        '${CurrencyHelper.format(changeFromStart, currencyCode: code, showSign: true, decimals: 0)} ${context.tr('vs_start')}',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: changeFromStart >= 0
+                              ? ColorManager.income
+                              : ColorManager.expense,
+                        ),
                       ),
                     ),
                   ],
@@ -270,7 +348,7 @@ class MonthlyCheckInCard extends StatelessWidget {
             ] else if (changeFromStart != null) ...[
               const SizedBox(height: 10),
               Text(
-                'Change since start: ${CurrencyHelper.format(changeFromStart, currencyCode: code, showSign: true)}',
+                '${CurrencyHelper.format(changeFromStart, currencyCode: code, showSign: true)} ${context.tr('vs_start')}',
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
@@ -362,15 +440,18 @@ class _CheckInColumn extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 3),
-        Text(
-          value,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: highlight ? 16 : 15,
-            fontWeight: FontWeight.w800,
-            color: valueColor,
-            fontFeatures: const [FontFeature.tabularFigures()],
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: highlight ? 16 : 15,
+              fontWeight: FontWeight.w800,
+              color: valueColor,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
           ),
         ),
       ],

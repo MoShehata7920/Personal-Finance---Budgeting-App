@@ -2,7 +2,7 @@ name: budget_master
 description: "Budget Master - Modern personal finance, budgeting, and savings goals app."
 publish_to: 'none'
 
-version: 2.0.0+7
+version: 2.0.1+9
 
 environment:
   sdk: ^3.10.0

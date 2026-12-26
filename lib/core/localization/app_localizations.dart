@@ -84,6 +84,10 @@ class AppLocalizations {
         'Assign your starting money & desired end-of-month goal to track how you\'re doing.',
     'ahead_of_goal': 'Ahead of goal by',
     'away_from_goal': 'away from your goal',
+    'below_goal_badge': 'Below Goal!',
+    'on_track_badge': 'On Track',
+    'overspent_below_goal': 'Overspent! Below your goal by',
+    'safe_above_goal': 'Safe to spend above goal:',
     'vs_start': 'vs start',
     'save_checkin': 'Save Monthly Check-In',
 
@@ -266,6 +270,10 @@ class AppLocalizations {
         'سجّل المبلغ في بداية الشهر وهدفك لنهاية الشهر لتعرف كيف تسير دائماً.',
     'ahead_of_goal': 'متقدم عن الهدف بمقدار',
     'away_from_goal': 'متبقي للوصول لهدفك',
+    'below_goal_badge': 'أقل من الهدف!',
+    'on_track_badge': 'ضمن الهدف',
+    'overspent_below_goal': 'تجاوزت الصرف! أقل من هدفك بمقدار',
+    'safe_above_goal': 'متاح للصرف فوق الهدف:',
     'vs_start': 'عن البداية',
     'save_checkin': 'حفظ متابعة الشهر',
 
