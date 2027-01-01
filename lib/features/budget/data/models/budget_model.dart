@@ -50,11 +50,35 @@ class BudgetModel {
   }
 
   /// Total money available in [month]:
-  /// Starting money assigned for [month] + all income added in [month].
-  /// Strictly isolated per month so changing one month never affects another.
+  /// Starting money + carried-over money from previous month + income added in [month].
   double availableFundsForMonth(DateTime month) {
-    final start = checkInForMonth(month)?.startingAmount ?? 0.0;
-    return start + incomeForMonth(month);
+    final checkIn = checkInForMonth(month);
+    final start = checkIn?.startingAmount ?? 0.0;
+    final carried = checkIn?.carriedOverAmount ?? 0.0;
+    return start + carried + incomeForMonth(month);
+  }
+
+  /// Total money converted from [month]'s cash into valuable assets (e.g., Gold).
+  double convertedToAssetsForMonth(DateTime month) {
+    final key = MonthlyCheckInModel.keyForMonth(month);
+    return assets
+        .where((a) => a.convertedFromMonthKey == key)
+        .fold<double>(0.0, (sum, a) => sum + a.totalValue);
+  }
+
+  /// Remaining balance from the previous calendar month that can be carried over.
+  double previousMonthRemaining(DateTime month) {
+    final prevMonth = DateTime(month.year, month.month - 1);
+    return currentMonthBalance(prevMonth);
+  }
+
+  /// Effective end-of-month target goal after subtracting money converted into assets.
+  /// Example: Start 20k, Target 15k, Converted 10k to Gold => Effective Target = 5k.
+  double? effectiveTargetForMonth(DateTime month) {
+    final rawTarget = checkInForMonth(month)?.targetEndAmount;
+    if (rawTarget == null || rawTarget <= 0) return null;
+    final converted = convertedToAssetsForMonth(month);
+    return (rawTarget - converted).clamp(0.0, double.infinity);
   }
 
   List<TransactionModel> incomesForMonth(DateTime month) {
@@ -65,13 +89,15 @@ class BudgetModel {
 
   /// Live estimated cash balance for [month]:
   /// - If the user recorded an actual end-of-month balance, returns that.
-  /// - Otherwise returns `availableFundsForMonth(month) - spentForMonth(month)`.
+  /// - Otherwise returns `availableFundsForMonth(month) - spentForMonth(month) - convertedToAssetsForMonth(month)`.
   double currentMonthBalance(DateTime month) {
     final checkIn = checkInForMonth(month);
     if (checkIn?.endingAmount != null) {
       return checkIn!.endingAmount!;
     }
-    return availableFundsForMonth(month) - spentForMonth(month);
+    return availableFundsForMonth(month) -
+        spentForMonth(month) -
+        convertedToAssetsForMonth(month);
   }
 
   /// Total net worth combining the selected month's liquid balance + all assets.
@@ -79,21 +105,20 @@ class BudgetModel {
     return currentMonthBalance(month) + totalAssetsValue;
   }
 
-  /// Progress (0.0..1.0) toward the month's desired end-of-month goal.
+  /// Progress (0.0..1.0) toward the month's effective end-of-month goal.
   double monthGoalProgress(DateTime month) {
-    final checkIn = checkInForMonth(month);
-    final target = checkIn?.targetEndAmount;
-    if (target == null || target <= 0) return 0.0;
+    final target = effectiveTargetForMonth(month);
+    if (target == null) return 0.0;
+    if (target <= 0) return 1.0;
     final current = currentMonthBalance(month);
     return (current / target).clamp(0.0, 1.0);
   }
 
-  /// Difference between current/ending balance and the desired end-of-month goal.
-  /// Positive means ahead of goal; negative means remaining needed to reach goal.
+  /// Difference between current/ending balance and the effective end-of-month goal.
+  /// Positive means ahead of goal; negative means below goal.
   double? monthGoalDelta(DateTime month) {
-    final checkIn = checkInForMonth(month);
-    final target = checkIn?.targetEndAmount;
-    if (target == null || target <= 0) return null;
+    final target = effectiveTargetForMonth(month);
+    if (target == null) return null;
     return currentMonthBalance(month) - target;
   }
 
@@ -120,7 +145,9 @@ class BudgetModel {
   }
 
   double remainingBudgetForMonth(DateTime month) {
-    return availableFundsForMonth(month) - spentForMonth(month);
+    return availableFundsForMonth(month) -
+        spentForMonth(month) -
+        convertedToAssetsForMonth(month);
   }
 
   double categorySpentForMonth(String categoryName, DateTime month) {

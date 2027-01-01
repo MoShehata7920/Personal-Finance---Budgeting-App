@@ -24,6 +24,7 @@ class MonthlyCheckInCard extends StatelessWidget {
 
     if (checkIn == null ||
         (!checkIn.hasStartingBalance &&
+            !checkIn.hasCarriedOver &&
             !checkIn.hasTargetGoal &&
             !checkIn.hasEndingBalance)) {
       return Card(
@@ -86,17 +87,23 @@ class MonthlyCheckInCard extends StatelessWidget {
     }
 
     final currentBalance = budget.currentMonthBalance(selectedMonth);
+    final effectiveTarget = budget.effectiveTargetForMonth(selectedMonth);
+    final convertedToAssets = budget.convertedToAssetsForMonth(selectedMonth);
     final progress = budget.monthGoalProgress(selectedMonth);
     final delta = budget.monthGoalDelta(selectedMonth);
-    final double? changeFromStart = checkIn.startingAmount != null
-        ? currentBalance - checkIn.startingAmount!
-        : null;
+    final totalStartAndCarry = (checkIn.startingAmount ?? 0.0) +
+        (checkIn.carriedOverAmount ?? 0.0);
+    final double? changeFromStart =
+        (checkIn.hasStartingBalance || checkIn.hasCarriedOver)
+            ? currentBalance - totalStartAndCarry
+            : null;
 
     // Detect if this is a "preserve / spending floor" goal (start >= goal)
     // vs a "grow / save up" goal (goal > start).
-    final bool isPreserveGoal = checkIn.startingAmount != null &&
-        checkIn.targetEndAmount != null &&
-        checkIn.startingAmount! >= checkIn.targetEndAmount!;
+    final bool isPreserveGoal =
+        (checkIn.hasStartingBalance || checkIn.hasCarriedOver) &&
+            effectiveTarget != null &&
+            totalStartAndCarry >= effectiveTarget;
 
     final bool reachedGoal = delta != null && delta >= 0;
     final bool isOverspentBelowGoal =
@@ -254,9 +261,9 @@ class MonthlyCheckInCard extends StatelessWidget {
                     label: checkIn.startDate != null
                         ? '${context.tr('start')} (${DateFormat('MMM d').format(checkIn.startDate!)})'
                         : context.tr('start'),
-                    value: checkIn.startingAmount != null
+                    value: (checkIn.hasStartingBalance || checkIn.hasCarriedOver)
                         ? CurrencyHelper.format(
-                            checkIn.startingAmount!,
+                            totalStartAndCarry,
                             currencyCode: code,
                             decimals: 0,
                           )
@@ -280,9 +287,9 @@ class MonthlyCheckInCard extends StatelessWidget {
                 Expanded(
                   child: _CheckInColumn(
                     label: context.tr('end_goal'),
-                    value: checkIn.targetEndAmount != null
+                    value: effectiveTarget != null
                         ? CurrencyHelper.format(
-                            checkIn.targetEndAmount!,
+                            effectiveTarget,
                             currencyCode: code,
                             decimals: 0,
                           )
@@ -292,6 +299,38 @@ class MonthlyCheckInCard extends StatelessWidget {
                 ),
               ],
             ),
+
+            // Show clear note whenever cash was converted into assets & adjusted the goal
+            if (convertedToAssets > 0) ...[
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                decoration: BoxDecoration(
+                  color: ColorManager.warning
+                      .withValues(alpha: isDark ? 0.16 : 0.1),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.workspace_premium_rounded,
+                        size: 15, color: ColorManager.warning),
+                    const SizedBox(width: 7),
+                    Expanded(
+                      child: Text(
+                        '${context.tr('goal_adjusted_assets')} -${CurrencyHelper.format(convertedToAssets, currencyCode: code, decimals: 0)}',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: ColorManager.warning,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
 
             // Progress Bar + Status Line
             if (checkIn.hasTargetGoal) ...[

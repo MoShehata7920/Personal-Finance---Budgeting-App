@@ -626,5 +626,90 @@ void main() {
       expect(budget.availableFundsForMonth(jan), 0.0);
       expect(budget.incomesForMonth(jan), isEmpty);
     });
+
+    test(
+        'converting 10k into gold adjusts 15k target to 5k and preserves net worth',
+        () {
+      final jan = DateTime(2027, 1, 1);
+      final budget = BudgetModel(
+        totalBudget: 0,
+        totalSpent: 0,
+        totalIncome: 0,
+        categories: [],
+        monthlyCheckIns: {
+          '2027-01': MonthlyCheckInModel(
+            monthKey: '2027-01',
+            startingAmount: 20000,
+            startDate: DateTime(2027, 1, 1),
+            targetEndAmount: 15000,
+          ),
+        },
+        assets: [
+          AssetModel(
+            id: 'gold-1',
+            name: '21K Gold',
+            assetType: 'Gold',
+            quantity: 2.5,
+            unit: 'g',
+            unitPrice: 4000,
+            acquiredDate: DateTime(2027, 1, 5),
+            convertedFromMonthKey: '2027-01',
+          ),
+        ],
+      );
+
+      // Start 20k, convert 10k to gold -> 10k cash left, target reduced 15k -> 5k
+      expect(budget.convertedToAssetsForMonth(jan), 10000.0);
+      expect(budget.currentMonthBalance(jan), 10000.0);
+      expect(budget.effectiveTargetForMonth(jan), 5000.0);
+      expect(budget.monthGoalDelta(jan), 5000.0);
+      // Total Net Worth remains 10k cash + 10k gold = 20k
+      expect(budget.totalNetWorthForMonth(jan), 20000.0);
+    });
+
+    test('carries over previous month remaining balance into new month', () {
+      final dec = DateTime(2026, 12, 1);
+      final jan = DateTime(2027, 1, 1);
+      final budget = BudgetModel(
+        totalBudget: 0,
+        totalSpent: 6065,
+        totalIncome: 10000,
+        categories: [],
+        monthlyCheckIns: {
+          '2026-12': MonthlyCheckInModel(
+            monthKey: '2026-12',
+            startingAmount: 18700,
+            startDate: DateTime(2026, 12, 22),
+          ),
+          '2027-01': const MonthlyCheckInModel(
+            monthKey: '2027-01',
+            carriedOverAmount: 12635,
+            carriedOverFromMonth: '2026-12',
+          ),
+        },
+        transactions: [
+          TransactionModel(
+            id: 'e1',
+            categoryName: 'Food',
+            amount: 6065,
+            date: DateTime(2026, 12, 25),
+            type: TransactionType.expense,
+          ),
+          TransactionModel(
+            id: 'i1',
+            categoryName: 'Salary',
+            amount: 10000,
+            date: DateTime(2027, 1, 1),
+            type: TransactionType.income,
+          ),
+        ],
+      );
+
+      expect(budget.currentMonthBalance(dec), 12635.0);
+      expect(budget.previousMonthRemaining(jan), 12635.0);
+      // January has 12,635 carried over + 10,000 salary = 22,635
+      expect(budget.availableFundsForMonth(jan), 22635.0);
+      expect(budget.currentMonthBalance(jan), 22635.0);
+    });
   });
 }

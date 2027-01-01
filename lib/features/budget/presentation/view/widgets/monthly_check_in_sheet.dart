@@ -318,6 +318,8 @@ class _MonthlyCheckInSheetState extends State<MonthlyCheckInSheet> {
       monthKey: MonthlyCheckInModel.keyForMonth(widget.selectedMonth),
       startingAmount: startVal,
       startDate: startVal != null ? _startDate : null,
+      carriedOverAmount: widget.existingCheckIn?.carriedOverAmount,
+      carriedOverFromMonth: widget.existingCheckIn?.carriedOverFromMonth,
       targetEndAmount: targetVal,
       endingAmount: endVal,
       endDate: endVal != null ? _endDate : null,

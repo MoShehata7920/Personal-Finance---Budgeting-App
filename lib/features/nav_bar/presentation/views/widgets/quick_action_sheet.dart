@@ -138,7 +138,11 @@ class QuickActionSheet extends StatelessWidget {
                   color: ColorManager.warning,
                   onTap: () {
                     Navigator.pop(context);
-                    AssetSheet.show(context, currencyCode: currencyCode);
+                    AssetSheet.show(
+                      context,
+                      currencyCode: currencyCode,
+                      targetMonth: selectedMonth,
+                    );
                   },
                 ),
               ),

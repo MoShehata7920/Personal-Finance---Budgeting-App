@@ -234,6 +234,35 @@ class BudgetCubit extends Cubit<BudgetState> {
     }
   }
 
+  /// Carries over the remaining balance from the previous calendar month
+  /// into [targetMonth] and declares it explicitly on [targetMonth]'s check-in.
+  Future<void> carryOverFromPreviousMonth(DateTime targetMonth) async {
+    if (state is! BudgetLoaded) return;
+    final currentBudget = (state as BudgetLoaded).budget;
+    final prevMonth = DateTime(targetMonth.year, targetMonth.month - 1);
+    final prevRemaining = currentBudget.previousMonthRemaining(targetMonth);
+    if (prevRemaining <= 0) return;
+
+    final existing = currentBudget.checkInForMonth(targetMonth);
+    final monthKey = MonthlyCheckInModel.keyForMonth(targetMonth);
+    final prevKey = MonthlyCheckInModel.keyForMonth(prevMonth);
+
+    final updatedCheckIn = (existing ?? MonthlyCheckInModel(monthKey: monthKey))
+        .copyWith(
+      carriedOverAmount: prevRemaining,
+      carriedOverFromMonth: prevKey,
+    );
+    await saveMonthlyCheckIn(updatedCheckIn);
+  }
+
+  Future<void> clearCarriedOver(DateTime targetMonth) async {
+    if (state is! BudgetLoaded) return;
+    final currentBudget = (state as BudgetLoaded).budget;
+    final existing = currentBudget.checkInForMonth(targetMonth);
+    if (existing == null) return;
+    await saveMonthlyCheckIn(existing.copyWith(clearCarriedOver: true));
+  }
+
   Future<void> addAsset(AssetModel asset) async {
     try {
       if (state is BudgetLoaded) {

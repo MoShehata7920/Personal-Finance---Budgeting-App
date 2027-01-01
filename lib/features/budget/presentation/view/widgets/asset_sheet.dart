@@ -2,26 +2,34 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
+import 'package:budget_master/core/localization/app_localizations.dart';
 import 'package:budget_master/core/resources/color_manager.dart';
 import 'package:budget_master/core/services/currency_helper.dart';
 import 'package:budget_master/features/budget/data/models/asset_model.dart';
+import 'package:budget_master/features/budget/data/models/monthly_check_in_model.dart';
 import 'package:budget_master/features/budget/presentation/manager/budget_cubit.dart';
 import 'package:budget_master/features/budget/presentation/manager/budget_state.dart';
 
 class AssetSheet extends StatefulWidget {
   final AssetModel? existingAsset;
   final String currencyCode;
+  final bool initialConvertFromMonth;
+  final DateTime? targetMonth;
 
   const AssetSheet({
     super.key,
     this.existingAsset,
     required this.currencyCode,
+    this.initialConvertFromMonth = false,
+    this.targetMonth,
   });
 
   static Future<void> show(
     BuildContext context, {
     AssetModel? existingAsset,
     required String currencyCode,
+    bool initialConvertFromMonth = false,
+    DateTime? targetMonth,
   }) {
     return showModalBottomSheet(
       context: context,
@@ -32,6 +40,8 @@ class AssetSheet extends StatefulWidget {
         child: AssetSheet(
           existingAsset: existingAsset,
           currencyCode: currencyCode,
+          initialConvertFromMonth: initialConvertFromMonth,
+          targetMonth: targetMonth,
         ),
       ),
     );
@@ -51,6 +61,7 @@ class _AssetSheetState extends State<AssetSheet> {
   late String _assetType;
   late DateTime _acquiredDate;
   late int _colorIndex;
+  late bool _convertFromMonth;
 
   bool get _isEditing => widget.existingAsset != null;
 
@@ -78,6 +89,8 @@ class _AssetSheetState extends State<AssetSheet> {
     _noteController = TextEditingController(text: a?.note ?? '');
     _acquiredDate = a?.acquiredDate ?? DateTime.now();
     _colorIndex = a?.colorIndex ?? 7; // Warm gold/amber
+    _convertFromMonth =
+        a?.isConvertedFromMonth ?? widget.initialConvertFromMonth;
   }
 
   String _fmtNum(double v) =>
@@ -271,6 +284,42 @@ class _AssetSheetState extends State<AssetSheet> {
             ),
             const SizedBox(height: 12),
 
+            // Convert from This Month's Money Toggle
+            Container(
+              decoration: BoxDecoration(
+                color: isDark
+                    ? ColorManager.darkCardMuted
+                    : ColorManager.lightCardMuted,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: _convertFromMonth
+                      ? ColorManager.warning.withValues(alpha: 0.6)
+                      : (isDark
+                          ? ColorManager.darkDivider
+                          : ColorManager.lightDivider),
+                ),
+              ),
+              child: SwitchListTile(
+                dense: true,
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+                secondary: const Icon(Icons.currency_exchange_rounded,
+                    color: ColorManager.warning, size: 20),
+                title: Text(
+                  context.tr('convert_from_month_toggle'),
+                  style: const TextStyle(
+                      fontSize: 13, fontWeight: FontWeight.w700),
+                ),
+                subtitle: Text(
+                  context.tr('convert_from_month_sub'),
+                  style: const TextStyle(fontSize: 11),
+                ),
+                value: _convertFromMonth,
+                onChanged: (v) => setState(() => _convertFromMonth = v),
+              ),
+            ),
+            const SizedBox(height: 12),
+
             // Date Acquired
             InkWell(
               onTap: () async {
@@ -387,6 +436,15 @@ class _AssetSheetState extends State<AssetSheet> {
     final cubit = context.read<BudgetCubit>();
     final note =
         _noteController.text.trim().isEmpty ? null : _noteController.text.trim();
+    final budgetState = cubit.state;
+    final activeMonth = widget.targetMonth ??
+        (budgetState is BudgetLoaded
+            ? budgetState.selectedMonth
+            : DateTime.now());
+    final String? monthKey = _convertFromMonth
+        ? (widget.existingAsset?.convertedFromMonthKey ??
+            MonthlyCheckInModel.keyForMonth(activeMonth))
+        : null;
 
     if (_isEditing) {
       cubit.updateAsset(
@@ -399,6 +457,8 @@ class _AssetSheetState extends State<AssetSheet> {
           acquiredDate: _acquiredDate,
           note: note,
           colorIndex: _colorIndex,
+          convertedFromMonthKey: monthKey,
+          clearConvertedFromMonth: !_convertFromMonth,
         ),
       );
     } else {
@@ -413,6 +473,7 @@ class _AssetSheetState extends State<AssetSheet> {
           acquiredDate: _acquiredDate,
           note: note,
           colorIndex: _colorIndex,
+          convertedFromMonthKey: monthKey,
         ),
       );
     }

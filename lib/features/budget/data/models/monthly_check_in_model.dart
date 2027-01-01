@@ -2,6 +2,8 @@ class MonthlyCheckInModel {
   final String monthKey; // Format: YYYY-MM
   final double? startingAmount;
   final DateTime? startDate;
+  final double? carriedOverAmount;
+  final String? carriedOverFromMonth; // e.g. '2026-12'
   final double? targetEndAmount;
   final double? endingAmount;
   final DateTime? endDate;
@@ -11,6 +13,8 @@ class MonthlyCheckInModel {
     required this.monthKey,
     this.startingAmount,
     this.startDate,
+    this.carriedOverAmount,
+    this.carriedOverFromMonth,
     this.targetEndAmount,
     this.endingAmount,
     this.endDate,
@@ -23,6 +27,8 @@ class MonthlyCheckInModel {
   }
 
   bool get hasStartingBalance => startingAmount != null;
+  bool get hasCarriedOver =>
+      carriedOverAmount != null && carriedOverAmount! > 0;
   bool get hasTargetGoal => targetEndAmount != null && targetEndAmount! > 0;
   bool get hasEndingBalance => endingAmount != null;
 
@@ -32,6 +38,9 @@ class MonthlyCheckInModel {
     bool clearStartingAmount = false,
     DateTime? startDate,
     bool clearStartDate = false,
+    double? carriedOverAmount,
+    bool clearCarriedOver = false,
+    String? carriedOverFromMonth,
     double? targetEndAmount,
     bool clearTargetEndAmount = false,
     double? endingAmount,
@@ -47,6 +56,12 @@ class MonthlyCheckInModel {
           ? null
           : (startingAmount ?? this.startingAmount),
       startDate: clearStartDate ? null : (startDate ?? this.startDate),
+      carriedOverAmount: clearCarriedOver
+          ? null
+          : (carriedOverAmount ?? this.carriedOverAmount),
+      carriedOverFromMonth: clearCarriedOver
+          ? null
+          : (carriedOverFromMonth ?? this.carriedOverFromMonth),
       targetEndAmount: clearTargetEndAmount
           ? null
           : (targetEndAmount ?? this.targetEndAmount),
@@ -61,6 +76,8 @@ class MonthlyCheckInModel {
         'monthKey': monthKey,
         'startingAmount': startingAmount,
         'startDate': startDate?.toIso8601String(),
+        'carriedOverAmount': carriedOverAmount,
+        'carriedOverFromMonth': carriedOverFromMonth,
         'targetEndAmount': targetEndAmount,
         'endingAmount': endingAmount,
         'endDate': endDate?.toIso8601String(),
@@ -74,6 +91,8 @@ class MonthlyCheckInModel {
       startDate: json['startDate'] != null
           ? DateTime.tryParse(json['startDate'])
           : null,
+      carriedOverAmount: (json['carriedOverAmount'] as num?)?.toDouble(),
+      carriedOverFromMonth: json['carriedOverFromMonth'] as String?,
       targetEndAmount: (json['targetEndAmount'] as num?)?.toDouble(),
       endingAmount: (json['endingAmount'] as num?)?.toDouble(),
       endDate:

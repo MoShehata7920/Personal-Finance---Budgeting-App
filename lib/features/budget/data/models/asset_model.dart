@@ -11,6 +11,10 @@ class AssetModel {
   final DateTime acquiredDate;
   final String? note;
   final int colorIndex;
+  /// When non-null (e.g. '2027-01'), this asset was funded by converting
+  /// cash from that month, so its totalValue is deducted from that month's
+  /// cash balance AND subtracted from that month's end-of-month target goal.
+  final String? convertedFromMonthKey;
 
   static const List<String> assetTypes = [
     'Gold',
@@ -44,7 +48,11 @@ class AssetModel {
     required this.acquiredDate,
     this.note,
     this.colorIndex = 7, // Amber/Gold default
+    this.convertedFromMonthKey,
   });
+
+  bool get isConvertedFromMonth =>
+      convertedFromMonthKey != null && convertedFromMonthKey!.isNotEmpty;
 
   double get totalValue => quantity * unitPrice;
 
@@ -81,6 +89,8 @@ class AssetModel {
     DateTime? acquiredDate,
     String? note,
     int? colorIndex,
+    String? convertedFromMonthKey,
+    bool clearConvertedFromMonth = false,
   }) {
     return AssetModel(
       id: id ?? this.id,
@@ -92,6 +102,9 @@ class AssetModel {
       acquiredDate: acquiredDate ?? this.acquiredDate,
       note: note ?? this.note,
       colorIndex: colorIndex ?? this.colorIndex,
+      convertedFromMonthKey: clearConvertedFromMonth
+          ? null
+          : (convertedFromMonthKey ?? this.convertedFromMonthKey),
     );
   }
 
@@ -105,6 +118,7 @@ class AssetModel {
         'acquiredDate': acquiredDate.toIso8601String(),
         'note': note,
         'colorIndex': colorIndex,
+        'convertedFromMonthKey': convertedFromMonthKey,
       };
 
   factory AssetModel.fromJson(Map<String, dynamic> json) {
@@ -120,6 +134,7 @@ class AssetModel {
           : DateTime.now(),
       note: json['note'],
       colorIndex: (json['colorIndex'] as int?) ?? 7,
+      convertedFromMonthKey: json['convertedFromMonthKey'] as String?,
     );
   }
 }
